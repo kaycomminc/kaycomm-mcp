@@ -302,8 +302,8 @@
       "mcc": "4399982656",
       "notes": [
         {
-          "text": "2026-11-25: Nov daily budgets trimmed $121 -> $107/day (Commercial Dumping $85->$75, Rental Yards $30->$26, Brand $6) to land ~$1,954 of $2,000 without overspend. Reset for Dec on 12/1 (~$65/day for $2K/mo).",
-          "added": "2026-11-25",
+          "text": "2026-11-29: Budgets had been raised outside the MCP to $122.50/day (Dumping $86.50, Yards $30, Brand $6) after the 11/25 trim. Trimmed again to $104/day (Dumping $73, Yards $25, Brand $6); Nov lands ~$1,981 of $2,000. On 12/1, reset to ~$65/day for $2K/mo.",
+          "added": "2026-11-29",
           "expires": "2026-12-02"
         }
       ]
@@ -344,6 +344,11 @@
           "text": "2026-11-29: $400 net moved YouTube→Meta. Jason to lower the 'YouTube | Arrive Alive | EN | Holiday 2026' campaign total budget $1,500→$1,100 in the Ads UI (API can't edit VIDEO). YouTube total now $2,100 net (EN $1,100 / ES $600 + 6s $300/$100). Thru 11/28: 66.8K :15 completed views; after the cut, projects ~148K (~123% of 120K).",
           "added": "2026-11-29",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29: Jason confirmed the YouTube EN campaign total budget was lowered $1,500→$1,100 in the Ads UI. The $400 YouTube→Meta shift is complete; total net stays $7,500 (YouTube $2,100 + Meta $5,400).",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
         }
       ],
       "cpv_goal": 0.025
@@ -368,6 +373,11 @@
         {
           "text": "11/25: Spend is limited by search volume, not budget. Added a 50 km Edmonton radius and new V9 Generic ($40/day) + V9 Conquest ($60/day, competitor names) campaigns; Industry $40, Design-Build $30. Conquest is meant to spend on competitor searches, so don't flag its competitor terms as waste. Watch total daily spend vs ~$375/day needed (hard cap).",
           "added": "2026-11-25",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29 (Jason): keep V9 daily budgets at $347.75 (CGC $210, Conquest $48.50, Generic $32.50, Industry $32.50, Design-Build $24.25) vs $345.41 needed; don't recommend trimming unless the projection goes over the cap by more than ~$100. Separate open issue: V9 campaigns have 0.34 conversions on ~$2.5K in 7d and edmonton_sp_form_fills has recorded nothing in 30d, so form tracking needs checking.",
+          "added": "2026-11-29",
           "expires": "2026-12-31"
         }
       ],
