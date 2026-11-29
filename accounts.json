@@ -294,18 +294,6 @@
         }
       ]
     },
-    "6754409854": {
-      "name": "Axis Office",
-      "budget": 10000,
-      "mcc": "7631184147",
-      "notes": [
-        {
-          "text": "Launched Oct 2026 ($10K/mo confirmed). New Search campaigns (FL DMAs) live; 'New - Shopping - All Products' built 10/7 PAUSED, $80/day, US, MC 5860008444. Old Shopping/PMax campaigns use old MC 747740521 — keep paused. Mgmt fee $1,500/mo billed via V9.",
-          "added": "2026-10-07",
-          "expires": "2026-11-07"
-        }
-      ]
-    },
     "4399982656": {
       "name": "Contractor's Recycling",
       "budget": 2000,
@@ -314,15 +302,15 @@
       "mcc": "4399982656",
       "notes": [
         {
-          "text": "LIVE ~10/17. Jason wants the FULL $2K spent in October. On 10/18 daily budgets were raised to $130/day total (Rental Yards $75, Commercial Dumping $50, Brand $5) to catch up from $116 MTD. On Nov 1, drop back to $65/day (Yards $36, Dumping $24, Brand $5). Early lost impression share is mostly rank (54–69%), not budget, so Oct may still under-deliver; if so, consider widening geo/keywords rather than more budget. Yard search volume is very low. If budget is tight, V9 prefers tightening geo over cutting a campaign.",
-          "added": "2026-10-18",
-          "expires": "2026-11-03"
+          "text": "2026-11-25: Nov daily budgets trimmed $121 -> $107/day (Commercial Dumping $85->$75, Rental Yards $30->$26, Brand $6) to land ~$1,954 of $2,000 without overspend. Reset for Dec on 12/1 (~$65/day for $2K/mo).",
+          "added": "2026-11-25",
+          "expires": "2026-12-02"
         }
       ]
     },
     "6269893539": {
       "name": "FLHSMV",
-      "budget": 2500,
+      "budget": 2100,
       "mcc": "8621281595",
       "flight_start": "2026-11-08",
       "flight_end": "2026-12-31",
@@ -346,6 +334,16 @@
           "text": "11/20: shifted $500 net YouTube→Meta to protect Meta 1.39M imps through holiday CPMs. YouTube totals now EN $1,500 / ES $600 (15s) + EN 6s $300 / ES 6s $100 = $2,500. Still projects ~150% of 120K :15 guarantee. Goal: over-deliver both by ~10%.",
           "added": "2026-11-20",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-25 (Jason): delivery target = ~110% of goals. YouTube: 132K completed :15 views (120K guarantee +10%; 6s views don't count). Status 11/24: 50.8K :15 completed views (EN 15s 30.9K @ $0.0102, ES 15s 19.8K @ $0.0082); remaining 15s budgets (~$905 EN / ~$355 ES) project ~180K (~150%), well past target.",
+          "added": "2026-11-25",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29: $400 net moved YouTube→Meta. Jason to lower the 'YouTube | Arrive Alive | EN | Holiday 2026' campaign total budget $1,500→$1,100 in the Ads UI (API can't edit VIDEO). YouTube total now $2,100 net (EN $1,100 / ES $600 + 6s $300/$100). Thru 11/28: 66.8K :15 completed views; after the cut, projects ~148K (~123% of 120K).",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
         }
       ],
       "cpv_goal": 0.025
@@ -366,6 +364,11 @@
           "text": "2026-11-24: Design-Build and Industry campaigns still showing $0 spend (QS ramp, lost_is_rank ~75-100%, not budget-limited). Added PHRASE \"building construction contractor\" to Commercial GC ad group and PHRASE \"edmonton construction companies\" to General Contractor ad group (V9 - Edmonton SP - Commercial GC) — both were the top historical performers on the old paused campaign ($253.93 and $534.35 spend respectively) and were previously only EXACT match in the new structure. Did not touch the old \"V9 - Edmonton Special Projects - Search\" campaign — every one of its ad groups (Custom Builds, Retail, Hospitality/Restaurant, Healthcare) duplicates a vertical already live in the new Commercial GC/Design-Build/Industry split, so re-enabling any of it would self-compete rather than add volume. Also note: new campaign daily budgets are now $260 (Commercial GC) + $100 (Design-Build) + $100 (Industry) = $460/day, raised by Jason from the originally documented $357/day.",
           "added": "2026-11-24",
           "expires": "2026-12-15"
+        },
+        {
+          "text": "11/25: Spend is limited by search volume, not budget. Added a 50 km Edmonton radius and new V9 Generic ($40/day) + V9 Conquest ($60/day, competitor names) campaigns; Industry $40, Design-Build $30. Conquest is meant to spend on competitor searches, so don't flag its competitor terms as waste. Watch total daily spend vs ~$375/day needed (hard cap).",
+          "added": "2026-11-25",
+          "expires": "2026-12-31"
         }
       ],
       "campaign_prefix": "V9 - "
@@ -397,8 +400,17 @@
     },
     "act_547352620606461": {
       "name": "PHQ",
-      "budget": 510,
-      "page_id": "513620928749165"
+      "budget": 3950,
+      "page_id": "513620928749165",
+      "flight_start": "2026-09-10",
+      "flight_end": "2027-05-01",
+      "notes": [
+        {
+          "text": "2026-11-27: Meta now paced as a flight ($3,950 lifetime across 6 active ad sets, 9/10/2026 to 5/1/2027) instead of $510/mo. Front-loaded: Sep $405, Oct $712, Nov ~$680 vs $510/mo target; lifetime budgets self-correct to ~$14/day (~$430/mo) Dec to Apr. Jason chose to leave it running and not pause; monthly overage vs $510 is known, not a new issue.",
+          "added": "2026-11-27",
+          "expires": "2027-05-01"
+        }
+      ]
     },
     "act_691815912715665": {
       "name": "Eye Associates of NF",
@@ -429,7 +441,7 @@
     },
     "act_718316027195517": {
       "name": "FLHSMV",
-      "budget": 5000,
+      "budget": 5400,
       "flight_start": "2026-11-02",
       "flight_end": "2026-12-31",
       "page_id": "128186000582950",
@@ -442,6 +454,16 @@
         {
           "text": "11/20: lifetime budgets raised EN $3,150→$3,500, ES $1,350→$1,500 ($5,000 net) with $500 moved from YouTube. Goal ~1.39M imps, aim ~110%; watch CPM — above ~$3.40 puts 110% at risk.",
           "added": "2026-11-20",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-25 (Jason): delivery target = ~110% of goals, so ~1.53M impressions (1.39M +10%). Status 11/24: 512K imps on $1,653; 7d CPM $3.45 (above the $3.40 risk line). The remaining $3,347 at $3.45 projects ~1.48M (~107%), and less if holiday CPMs rise.",
+          "added": "2026-11-25",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29: shifted $400 net YouTube→Meta for ~110% delivery. Lifetime budgets EN $3,500→$3,780, ES $1,500→$1,620 ($5,400 net). Thru 11/28: 611K imps on $1,999, CPM ~$3.49; remaining $3,401 projects ~1.58M (114%) at $3.49, ~1.51M (108%) at $3.80.",
+          "added": "2026-11-29",
           "expires": "2026-12-31"
         }
       ]
@@ -476,8 +498,14 @@
           "text": "BFCM 2026 (Liza confirmed 11/23), all PAUSED until Jason enables: 'CS | BFCM26 | Initial Awareness' 120257038893260102 ($179 Amazon 43 states+DC → attribution-tagged storefront ad 120257079151430102 / $178 onsite 7 states, 11/23–11/26); 'CS | BFCM26 | Amazon Traffic' 120257038885830102 ($1,650, 11/27–11/30, 4 product ads, no Liquid: out of stock); 'CS | BFCM26 | Website Conversions' 120257038879900102 ad set ($550, 11/27–11/30, Purchase on new CS Marketing Pixel 1172678468942373 — Liza installing; old site pixel 880102250915612 intentionally NOT used, ban risk). UTMs utm_source=paid_social&utm_medium=meta&utm_campaign=v9traffic. Dec: Meta $2.5K/mo (new ads from Liza). 'Boosted Posts' + 'CS: Test Campaign' are V9's, not ours.",
           "added": "2026-11-23",
           "expires": "2026-12-05"
+        },
+        {
+          "text": "2026-11-25 (Jason): Meta pacing scoped to campaigns starting 'CS | ' so V9's Boosted Posts / 'CS: Test Campaign' are excluded from tracking. Dec campaigns from Liza must use the 'CS | ' prefix to be paced.",
+          "added": "2026-11-25",
+          "expires": "2026-12-31"
         }
-      ]
+      ],
+      "campaign_prefix": "CS | "
     }
   },
   "stackadapt": {},
