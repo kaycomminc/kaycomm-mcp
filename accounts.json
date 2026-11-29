@@ -49,7 +49,14 @@
       "health": {
         "conversion_type": "sale",
         "conversion_dry_spell_hours": 48
-      }
+      },
+      "notes": [
+        {
+          "text": "2026-11-29: Nov month-end trim to land ≤$4,000 (NC ≤$1,000). NC: Instrument Rentals GEO NC $22→$2.50, Event Production GEO NC $8.50→$1. Other: Instrument GEO_1+ $31→$9.25, Brand $18→$5.50, Sound System $13.50→$4, Rehearsal $11.50→$3.50, Competitor+Geo $11→$3.25, Event Production GEO_1+ $10→$3, L-ISA $3.75→$1.25, PMax-1 $2.75→$1. Scheduled 12/1 run restores Dec budgets: NC ~$29/day, other ~$90/day.",
+          "added": "2026-11-29",
+          "expires": "2026-12-05"
+        }
+      ]
     },
     "2944254697": {
       "name": "Charlie's Soap",
@@ -115,6 +122,11 @@
           "text": "2026-11-03: Parker expansion launched (+$1,500/mo, partner request 10/29): V9 - Online Ordering Parker ($20/day, split out of DTC/Parker), V9 - Happy Hour Parker ($15), V9 - Special Occasions Parker ($14), Parker-area zips. Budget now $3,225 = $1,125 DTC/Parker + $600 Downtown + $1,500 Parker Expansion; Nov Parker line prorated from 11/3 (~$1,400). Pace each campaign_budgets line separately. Happy Hour Parker ads are APPROVED_LIMITED (alcohol), so low delivery there is expected.",
           "added": "2026-11-06",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29: Nov month-end trim so each campaign_budgets line lands under. Downtown E&C $9.25→$3.50, Downtown OO $9.25→$3.50; Catering DTC $20→$11, Catering Parker $9.75→$5, PE DTC $3.50→$2, PE Parker $2.50→$1 (OO DTC left $1.25); OO Parker $23→$10, Special Occasions Parker $16→$7, Happy Hour Parker $6.50→$3. Scheduled 12/1 run restores Dec budgets: Downtown $9.25 each, DTC/Parker line ~$34/day, Parker Expansion ~$42/day.",
+          "added": "2026-11-29",
+          "expires": "2026-12-05"
         }
       ],
       "campaign_budgets": [
