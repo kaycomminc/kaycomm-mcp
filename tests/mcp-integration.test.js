@@ -83,6 +83,15 @@ global.fetch = async (input, options = {}) => {
     // Ads for retag_meta_ad: one with a clean destination, one already carrying inline UTMs.
     if (id === 'synthetic_ad' || id === 'synthetic_ad_inline') return response({ id, account_id: 'act_a', name: 'Fixture ad', status: 'ACTIVE', effective_status: 'ACTIVE', creative: { id: id === 'synthetic_ad_inline' ? '903' : '901' } });
     if (id === '903') return response({ id, account_id: 'act_a', name: 'Inline tagged', asset_feed_spec: { link_urls: [{ website_url: 'https://example.com/r/?utm_source=facebook&utm_medium=paidsocial' }] } });
+    // Pixel health fixtures: 555 fires normally; 777's stats edge errors.
+    if (id === 'adspixels') return response({ data: [
+      { id: '555', name: 'Main pixel', last_fired_time: new Date(Date.now() - 3600e3).toISOString() },
+      { id: '777', name: 'Old pixel', last_fired_time: null },
+    ] });
+    if (id === 'stats' && url.pathname.includes('/555/')) return response({ data: [
+      { start_time: new Date(Date.now() - 2 * 3600e3).toISOString(), data: [{ value: 'PageView', count: 40 }, { value: 'Lead', count: 2 }] },
+    ] });
+    if (id === 'stats') return response({ error: { message: 'synthetic stats failure' } }, 400);
     const accountId = id === 'synthetic_other' ? 'act_b' : 'act_a';
     return response({ id, account_id: accountId });
   }
@@ -175,9 +184,9 @@ async function flushHttp() {
   await new Promise(resolve => setImmediate(resolve));
 }
 
-test('registered catalog contains 102 tools with annotations and output schemas', async () => {
+test('registered catalog contains 103 tools with annotations and output schemas', async () => {
   const listed = await listHandler({ method: 'tools/list', params: {} }, {});
-  assert.equal(listed.tools.length, 102);
+  assert.equal(listed.tools.length, 103);
   for (const tool of listed.tools) {
     assert.ok(tool.annotations, `${tool.name} is missing annotations`);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean');
@@ -523,4 +532,34 @@ test('list_drive_creative groups a folder by concept with placement fit', async 
   } finally {
     delete process.env.GOOGLE_DRIVE_REFRESH_TOKEN;
   }
+});
+
+test('get_meta_pixel_health reports pixel status and event counts; a stats failure is partial', async () => {
+  resetFetches();
+  const { value } = await invoke('get_meta_pixel_health', { account_name: 'Audit Client A', days: 3 });
+  assert.equal(value.account, 'Audit Client A');
+  assert.equal(value.pixel_count, 2);
+  const main = value.pixels.find(p => p.id === '555');
+  assert.equal(main.status, 'ACTIVE');
+  assert.equal(main.total_events, 42);
+  assert.equal(main.events.find(e => e.event === 'Lead').total, 2);
+  assert.equal(main.window.days, 3);
+  const old = value.pixels.find(p => p.id === '777');
+  assert.equal(old.status, 'NEVER_FIRED');
+  assert.match(old.stats_error, /synthetic stats failure/);
+  assert.equal(value._meta.status, 'partial_success');
+  const stats = fetches.find(f => f.path.endsWith('/555/stats'));
+  assert.ok(stats, 'stats edge was read');
+  assert.ok(fetches.every(f => f.method === 'GET'), 'read-only');
+});
+
+test('get_meta_pixel_health: pixel_id filter, foreign pixel rejected, unknown account rejected', async () => {
+  const one = await invoke('get_meta_pixel_health', { account_name: 'Audit Client A', pixel_id: '555' });
+  assert.equal(one.value.pixel_count, 1);
+  assert.equal(one.value._meta.status, 'success');
+  const foreign = await invoke('get_meta_pixel_health', { account_name: 'Audit Client A', pixel_id: '999' });
+  assert.equal(foreign.value._meta.status, 'error');
+  assert.match(foreign.value.error, /not shared with Audit Client A/);
+  const missing = await invoke('get_meta_pixel_health', { account_name: 'Nobody' });
+  assert.equal(missing.value._meta.status, 'error');
 });

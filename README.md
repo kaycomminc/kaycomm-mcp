@@ -351,6 +351,22 @@ not revoke previously exposed copies: rotate the shared server token only after
 all connected clients have a coordinated migration path. Do not share old
 token-bearing plugin archives, logs, or conversation links.
 
+### Meta pixel health
+
+`get_meta_pixel_health` (read-only) checks a Meta ad account's pixel(s) directly,
+so it works when no ads are running (ad insights only count events attributed to
+ads). Args: `account_name` (exact, or a partial matching one account), optional
+`pixel_id` (must be shared with that account), optional `days` (1–28, default 7).
+
+Per pixel it returns `last_fired_time`, `hours_since_last_fire` and `status`:
+`ACTIVE` (≤24h), `STALE` (24–72h), `SILENT` (>72h), `NEVER_FIRED`, `UNAVAILABLE`.
+Event counts come from the pixel's `stats` edge (`aggregation=event`), bucketed
+by **UTC** day (`daily_totals`, and `by_day` per event). An event that fired in
+the window but not in the last 48h is `GONE_SILENT`. The event list is capped
+at 50 (`events_truncated`, `event_count`); `total_events` covers every event.
+If one pixel's stats can't be read it carries `stats_error` and `_meta.status`
+is `partial_success`.
+
 ### Meta image enhancement workflow
 
 `manage_meta` → `get_creative_details` now returns `degrees_of_freedom_spec`,
