@@ -2341,32 +2341,8 @@ async function createMetaCampaignFull(accountId, pageId, config, instagramAccoun
             targetingSpec = config.targeting_specs?.[adSetIndex] || (await buildMetaTargetingSpec(adSetDef.targeting || {}, adSetDef.targeting_raw)).spec;
         }
 
-        const adSetBody = {
-            name: adSetDef.name,
-            campaign_id: results.campaign.id,
-            status: "PAUSED",
-            optimization_goal: adSetDef.optimization_goal || "LINK_CLICKS",
-            billing_event: adSetDef.billing_event || "IMPRESSIONS",
-            targeting: targetingSpec,
-        };
-        if (!config.cbo && adSetDef.daily_budget) {
-            adSetBody.daily_budget = Math.round(adSetDef.daily_budget * 100);
-        }
-        if (!config.cbo && adSetDef.lifetime_budget) {
-            adSetBody.lifetime_budget = Math.round(adSetDef.lifetime_budget * 100);
-        }
-        const adSetBidStrategy = metaBuild.resolveAdSetBidStrategy(adSetDef, { cbo: config.cbo });
-        if (adSetBidStrategy) adSetBody.bid_strategy = adSetBidStrategy;
-        if (adSetDef.bid_amount)   adSetBody.bid_amount   = Math.round(adSetDef.bid_amount * 100);
-        if (adSetDef.roas_control) adSetBody.roas_control  = adSetDef.roas_control;
-        if (adSetDef.start_time) adSetBody.start_time = adSetDef.start_time;
-        if (adSetDef.end_time) adSetBody.end_time = adSetDef.end_time;
-        if (adSetDef.daily_min_spend_target) adSetBody.daily_min_spend_target = Math.round(adSetDef.daily_min_spend_target * 100);
-        if (adSetDef.daily_spend_cap) adSetBody.daily_spend_cap = Math.round(adSetDef.daily_spend_cap * 100);
-        if (adSetDef.is_dynamic_creative) adSetBody.is_dynamic_creative = true;
-        if (adSetDef.promoted_object) {
-            adSetBody.promoted_object = adSetDef.promoted_object;
-        } else if (adSetBody.optimization_goal === "OFFSITE_CONVERSIONS") {
+        const adSetBody = metaBuild.buildAdSetBody(adSetDef, { campaignId: results.campaign.id, cbo: config.cbo, targetingSpec });
+        if (!adSetBody.promoted_object && adSetBody.optimization_goal === "OFFSITE_CONVERSIONS") {
             const pixels = await getMetaPixels(accountId);
             if (pixels.length === 1) {
                 adSetBody.promoted_object = { pixel_id: pixels[0].id, custom_event_type: "LEAD" };
@@ -8892,6 +8868,7 @@ function makeServer() {
             name: "create_meta_campaign",
             description: "Create a new Meta Ads campaign with ad sets and ads in one step. " +
                 "All objects are created PAUSED for review. Dry run by default — set confirm=true to build. " +
+                "With existing_campaign_id, the dry run also asks Meta to validate each new ad set (validate_only; creates nothing) and reports meta_validation per ad set. " +
                 "Use list_meta_media to find image hashes / video IDs, search_meta_interests for targeting IDs, " +
                 "and list_meta_audiences for retargeting / exclusion audience IDs.",
             inputSchema: {
@@ -8998,6 +8975,7 @@ function makeServer() {
                                         "advantage_audience 0, device_platforms mobile+desktop on manual placements) still fill any keys it leaves out.",
                                 },
                                 promoted_object: { type: "object", description: "Required for OFFSITE_CONVERSIONS. Example: {pixel_id: '123', custom_event_type: 'Lead'}" },
+                                destination_type: { type: "string", enum: ["WEBSITE", "ON_AD", "MESSENGER", "WHATSAPP", "INSTAGRAM_DIRECT", "PHONE_CALL", "APP", "UNDEFINED"], description: "Where the conversion happens (Meta's 'conversion location'). E.g. WEBSITE for pixel conversions in an OUTCOME_LEADS campaign, ON_AD for instant forms. Omit to let Meta default." },
                                 start_time: { type: "string", description: "ISO 8601 start time (optional)" },
                                 end_time:   { type: "string", description: "ISO 8601 end time (optional)" },
                                 ads: {
@@ -13122,6 +13100,28 @@ async function dispatchToolCall(name, args = {}) {
                                     ad_sets: adSetPreviews,
                                 },
                             };
+                            // Into an existing campaign, ask Meta to validate each new ad set
+                            // (execution_options validate_only creates nothing), so a rejected
+                            // promoted_object or destination_type shows up here, not mid-build.
+                            if (existingCampaignId) {
+                                for (const [i, adSetDef] of args.ad_sets.entries()) {
+                                    if (!plan[i].spec) continue;
+                                    const body = metaBuild.buildAdSetBody(adSetDef, { campaignId: existingCampaignId, cbo, targetingSpec: plan[i].spec });
+                                    if (!body.promoted_object && body.optimization_goal === "OFFSITE_CONVERSIONS") {
+                                        adSetPreviews[i].meta_validation = { status: "SKIPPED", reason: "No promoted_object; the build picks the account's pixel." };
+                                        continue;
+                                    }
+                                    try {
+                                        await metaPost(`${accountId}/adsets`, { ...body, execution_options: ["validate_only"] });
+                                        adSetPreviews[i].meta_validation = { status: "PASSES" };
+                                    } catch (e) {
+                                        adSetPreviews[i].meta_validation = { status: "FAILS", error: e.message.split(" | Request body:")[0] };
+                                    }
+                                }
+                                if (adSetPreviews.some(p => p.meta_validation?.status === "FAILS")) {
+                                    warnings.push("Meta rejected at least one ad set in validate_only — see meta_validation. A confirmed build would fail there.");
+                                }
+                            }
                             if (warnings.length) result.warnings = warnings;
                         } else {
                             // Confirmed — create everything

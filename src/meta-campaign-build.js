@@ -341,9 +341,38 @@ function resolveAdSetBidStrategy(adSetDef, { cbo }) {
     return null;
 }
 
+// The POST /adsets body for one ad set definition. Shared by the build and the
+// dry run's validate_only check so both send Meta the same thing. Budgets and
+// bids are dollars in, cents out. promoted_object is passed through as given;
+// the build fills a default pixel itself when it is missing.
+function buildAdSetBody(adSetDef, { campaignId, cbo, targetingSpec }) {
+    const body = {
+        name: adSetDef.name,
+        campaign_id: campaignId,
+        status: 'PAUSED',
+        optimization_goal: adSetDef.optimization_goal || 'LINK_CLICKS',
+        billing_event: adSetDef.billing_event || 'IMPRESSIONS',
+        targeting: targetingSpec,
+    };
+    if (!cbo && adSetDef.daily_budget) body.daily_budget = Math.round(adSetDef.daily_budget * 100);
+    if (!cbo && adSetDef.lifetime_budget) body.lifetime_budget = Math.round(adSetDef.lifetime_budget * 100);
+    const bidStrategy = resolveAdSetBidStrategy(adSetDef, { cbo });
+    if (bidStrategy) body.bid_strategy = bidStrategy;
+    if (adSetDef.bid_amount) body.bid_amount = Math.round(adSetDef.bid_amount * 100);
+    if (adSetDef.roas_control) body.roas_control = adSetDef.roas_control;
+    if (adSetDef.start_time) body.start_time = adSetDef.start_time;
+    if (adSetDef.end_time) body.end_time = adSetDef.end_time;
+    if (adSetDef.daily_min_spend_target) body.daily_min_spend_target = Math.round(adSetDef.daily_min_spend_target * 100);
+    if (adSetDef.daily_spend_cap) body.daily_spend_cap = Math.round(adSetDef.daily_spend_cap * 100);
+    if (adSetDef.is_dynamic_creative) body.is_dynamic_creative = true;
+    if (adSetDef.destination_type) body.destination_type = adSetDef.destination_type;
+    if (adSetDef.promoted_object) body.promoted_object = adSetDef.promoted_object;
+    return body;
+}
+
 module.exports = {
     resolveMetaPageId, resolveMetaGeos, parseGeoName, US_STATES,
     COPY_LIMITS, AD_FORMATS, copyLengthWarnings, validateAdSetCreatives, buildAssetFeedSpec,
     reviewSpecialAdCategoryTargeting, RESTRICTED_CATEGORIES,
-    applyTargetingDefaults, resolveAdSetBidStrategy, TARGETING_DEFAULTS,
+    applyTargetingDefaults, resolveAdSetBidStrategy, TARGETING_DEFAULTS, buildAdSetBody,
 };

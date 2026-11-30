@@ -44,6 +44,7 @@ const GEO = {
 };
 
 const calls = [];
+let validateReject = null;   // Meta error object returned to validate_only ad set POSTs
 let drivePayload = null;
 const json = (payload, status = 200) => ({ ok: status < 300, status, headers: { get: () => 'application/json' }, json: async () => payload });
 global.fetch = async (input, options = {}) => {
@@ -69,13 +70,17 @@ global.fetch = async (input, options = {}) => {
             return json({ data: [{ id: '6003', name: url.searchParams.get('q') }] });
         }
         if (parts[1] === 'adimages') return json({ data: [{ hash: 'urlhash', width: 800, height: 600 }] });
+        if (parts[1] === 'adspixels') return json({ data: [{ id: '437603081521999' }] });
         if (parts[1] === 'instagram_accounts' || parts[1] === 'page_backed_instagram_accounts') return json({ data: [{ id: 'ig1' }] });
         if (parts[0] === 'lal') return json({ id: 'lal', account_id: 'two', name: 'Lookalike 1%', subtype: 'LOOKALIKE' });
         if (parts[0].startsWith('ad_')) return json({ creative: { id: 'cr_' + parts[0] } });
         return json({ id: parts[0], account_id: 'act_two' });
     }
     if (parts[1] === 'campaigns') return json({ id: 'camp_1' });
-    if (parts[1] === 'adsets') return json({ id: 'adset_1' });
+    if (parts[1] === 'adsets') {
+        if (body?.execution_options?.includes('validate_only')) return json(validateReject ? { error: validateReject } : { success: true });
+        return json({ id: 'adset_1' });
+    }
     if (parts[1] === 'ads') return json({ id: 'ad_1' });
     if (parts[1] === 'adimages') return json({ images: { f: { hash: 'hash_' + calls.filter(c => c.path.endsWith('/adimages')).length } } });
     return json({ id: 'x' });
@@ -293,4 +298,71 @@ test('manage_accounts: page_id is an accepted add/update field', async () => {
     assert.deepEqual(r.changes, { page_id: '180157065330926' });
     const bad = await invoke('manage_accounts', { action: 'update', platform: 'meta', id: 'act_two', page_id: 'not-a-number' });
     assert.equal(bad._meta.errors[0].code, 'INVALID_ARGUMENT');
+});
+
+// Leads into an existing campaign: pixel custom conversion + conversion location.
+const leadsBuild = (extra = {}) => ({
+    account_name: 'Two Page Co',
+    existing_campaign_id: '120249520230700532',
+    cbo: false,
+    ad_sets: [{
+        name: 'Leads - Prospecting',
+        optimization_goal: 'OFFSITE_CONVERSIONS',
+        destination_type: 'WEBSITE',
+        promoted_object: { pixel_id: '437603081521999', custom_event_type: 'OTHER', custom_conversion_id: '1448556286734870' },
+        lifetime_budget: 1274.5,
+        end_time: '2026-12-31T23:59:00-0700',
+        targeting: { countries: ['CA'] },
+        ads: [{ name: 'Reuse', creative_id: '1650446539887044' }],
+    }],
+    ...extra,
+});
+
+test('create_meta_campaign dry run: existing campaign ad sets are validated with validate_only and nothing is created', async () => {
+    calls.length = 0; validateReject = null;
+    const r = await invoke('create_meta_campaign', leadsBuild());
+    assert.equal(r.dry_run, true, JSON.stringify(r));
+    assert.deepEqual(r.planned.ad_sets[0].meta_validation, { status: 'PASSES' });
+    assert.equal(posts().length, 1);
+    const [v] = posts();
+    assert.ok(v.path.endsWith('/act_two/adsets'));
+    assert.deepEqual(v.body.execution_options, ['validate_only']);
+    assert.equal(v.body.campaign_id, '120249520230700532');
+    assert.equal(v.body.destination_type, 'WEBSITE');
+    assert.equal(v.body.lifetime_budget, 127450);
+    assert.equal(v.body.status, 'PAUSED');
+    assert.deepEqual(v.body.promoted_object, { pixel_id: '437603081521999', custom_event_type: 'OTHER', custom_conversion_id: '1448556286734870' });
+});
+
+test('create_meta_campaign dry run: Meta validate_only rejection is reported per ad set with a warning', async () => {
+    calls.length = 0;
+    validateReject = { message: 'Invalid parameter', error_user_title: 'Promoted Object Invalid', code: 100, error_subcode: 1885014 };
+    try {
+        const r = await invoke('create_meta_campaign', leadsBuild());
+        assert.equal(r.dry_run, true);
+        const mv = r.planned.ad_sets[0].meta_validation;
+        assert.equal(mv.status, 'FAILS');
+        assert.match(mv.error, /Promoted Object Invalid.*Subcode: 1885014/);
+        assert.doesNotMatch(mv.error, /Request body/);
+        assert.ok(r._meta.warnings.some(w => /validate_only/.test(w)));
+        assert.equal(posts().filter(p => !p.body?.execution_options).length, 0);
+    } finally { validateReject = null; }
+});
+
+test('create_meta_campaign dry run: new campaigns skip validate_only (no campaign to validate against)', async () => {
+    calls.length = 0;
+    const r = await invoke('create_meta_campaign', hiringBuild());
+    assert.equal(r.planned.ad_sets[0].meta_validation, undefined);
+    assert.equal(posts().length, 0);
+});
+
+test('create_meta_campaign confirm: destination_type is sent on the created ad set', async () => {
+    calls.length = 0;
+    const r = await invoke('create_meta_campaign', leadsBuild({ confirm: true, idempotency_key: 'leads-dest-type' }));
+    assert.equal(r.success, true, JSON.stringify(r));
+    const [adset] = posts().filter(p => p.path.endsWith('/adsets'));
+    assert.equal(adset.body.execution_options, undefined);
+    assert.equal(adset.body.destination_type, 'WEBSITE');
+    assert.equal(adset.body.optimization_goal, 'OFFSITE_CONVERSIONS');
+    assert.equal(adset.body.bid_strategy, 'LOWEST_COST_WITHOUT_CAP');
 });

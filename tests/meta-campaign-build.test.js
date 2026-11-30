@@ -279,7 +279,7 @@ test('SAC: failed lookalike lookup is reported, not swallowed', async () => {
 
 // ── Targeting defaults + ABO bid strategy ────────────────────────────────────
 
-const { applyTargetingDefaults, resolveAdSetBidStrategy } = require('../src/meta-campaign-build');
+const { applyTargetingDefaults, resolveAdSetBidStrategy, buildAdSetBody } = require('../src/meta-campaign-build');
 
 test('targeting defaults: locales, relaxation off, advantage audience off; no device_platforms on Advantage+ placements', () => {
     const s = applyTargetingDefaults({ geo_locations: { countries: ['US'] } });
@@ -319,4 +319,20 @@ test('bid strategy: ABO ad set with budget defaults to LOWEST_COST_WITHOUT_CAP; 
     assert.equal(resolveAdSetBidStrategy({ daily_budget: 20, bid_strategy: 'COST_CAP' }, { cbo: false }), 'COST_CAP');
     assert.equal(resolveAdSetBidStrategy({ daily_budget: 20 }, { cbo: true }), null);
     assert.equal(resolveAdSetBidStrategy({}, { cbo: false }), null);
+});
+
+test('buildAdSetBody: cents, PAUSED, ABO bid default, destination_type and promoted_object pass through', () => {
+    const body = buildAdSetBody({
+        name: 'A', optimization_goal: 'OFFSITE_CONVERSIONS', lifetime_budget: 318.5, end_time: 'e',
+        destination_type: 'WEBSITE', promoted_object: { pixel_id: '1', custom_conversion_id: '2' },
+    }, { campaignId: 'c', cbo: false, targetingSpec: { t: 1 } });
+    assert.deepEqual(body, {
+        name: 'A', campaign_id: 'c', status: 'PAUSED', optimization_goal: 'OFFSITE_CONVERSIONS', billing_event: 'IMPRESSIONS',
+        targeting: { t: 1 }, lifetime_budget: 31850, bid_strategy: 'LOWEST_COST_WITHOUT_CAP', end_time: 'e',
+        destination_type: 'WEBSITE', promoted_object: { pixel_id: '1', custom_conversion_id: '2' },
+    });
+    const cbo = buildAdSetBody({ name: 'B', daily_budget: 20 }, { campaignId: 'c', cbo: true, targetingSpec: {} });
+    assert.equal(cbo.daily_budget, undefined);
+    assert.equal(cbo.destination_type, undefined);
+    assert.equal(cbo.optimization_goal, 'LINK_CLICKS');
 });
