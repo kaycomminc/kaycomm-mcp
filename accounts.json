@@ -403,7 +403,14 @@
       "health": {
         "frequency_cap": 3
       },
-      "page_id": "102186224932802"
+      "page_id": "102186224932802",
+      "notes": [
+        {
+          "text": "2026-11-29: Dec built PAUSED. 'NSW | Prospecting | December 2026 | Traffic LPV' (120249606785080240) CBO $750 lifetime, 3 ad sets (Lookalike 1%, Product Interest, Business Owners) x 2 reels, ends 12/31. 'NSW | Retargeting | December 2026 | Traffic LPV' (120249606789200240) $210 lifetime is an EMPTY shell: ad set copy failed with Meta 'Invalid parameter' (Nov RT ad set has targeting_automation.individual_setting); needs RT ad set rebuilt. Enable on/after 12/1 (start dates show 11/29, paused). Dec target $960 of $1,000.",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
+        }
+      ]
     },
     "act_482088457883195": {
       "name": "Summit Express",
@@ -458,6 +465,11 @@
           "text": "Nov: campaign 'EANF | Leads | Nov 2026' (120252231300520542), copy of live Oct campaign, 11/1–11/30, $700 lifetime across 9 ad sets (RT $127, Cataracts $114, Myopia $88, FSA $86, Style $85, Patients $84, Caregivers $51, LASIK Subdomain $35, LASIK Active $30 — Meta min ~$29.43). 6 stale copied ad sets archived. Old 10/10 build renamed 'EANF | Leads | Oct 2026 (old)'. Dec needs a new campaign/budgets before 12/1.",
           "added": "2026-11-01",
           "expires": "2026-12-01"
+        },
+        {
+          "text": "2026-11-29: Dec campaign 'EANF | Leads | Dec 2026' (120252716620110542) built PAUSED from Nov copy, ends 12/31. Enable on/after 12/1 (ad set start shows 11/29, can't edit; paused so no Nov spend). 7 ad sets, $627 lifetime: FSA-HSA $175 (1 of 3 ads: Reel 1 FSA only), Cataracts $154, Surgery Patients $114, Style+College $65 (3 ads), Caregivers $51, LASIK Subdomain $35, LASIK $33 (Meta min $32.20). NOT copied (copy timed out): Myopia | Parents ad set, Website RT | Pediatric ad set, FSA Reel 2/Reel 3 ads. Myopia/RT creative is 'Back to School' (stale for Dec). ~$73 of $700 unallocated.",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
         }
       ]
     },
