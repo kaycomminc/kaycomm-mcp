@@ -22,6 +22,7 @@ const { createAccountsSync, syncedWriteAllowed } = require("./src/accounts-githu
 const metaBuild = require("./src/meta-campaign-build");
 const metaAdsets = require("./src/meta-adsets");
 const metaForecast = require("./src/meta-forecast");
+const metaPixel = require("./src/meta-pixel");
 const metaMedia = require("./src/meta-media");
 const metaBilling = require("./src/meta-billing");
 const requestContext = new AsyncLocalStorage();
@@ -9424,6 +9425,22 @@ function makeServer() {
             },
         },
         {
+            name: "get_meta_pixel_health",
+            description: "Check whether a Meta ad account's pixel(s) are firing — reads the pixel itself, not ad insights, so it works " +
+                "even when no ads are running. Returns each pixel's last_fired_time and status (ACTIVE <24h, STALE 24-72h, SILENT >72h, " +
+                "NEVER_FIRED, UNAVAILABLE), plus event counts (PageView, Lead, etc.) per UTC day over the window. Events that fired " +
+                "earlier in the window but not in the last 48h are flagged GONE_SILENT.",
+            inputSchema: {
+                type: "object",
+                properties: {
+                    account_name: { type: "string", description: "Meta account name (exact, or a partial that matches one account)" },
+                    pixel_id: { type: "string", pattern: "^[0-9]+$", description: "Only this pixel (must belong to the account). Omit for all of the account's pixels." },
+                    days: { type: "integer", minimum: 1, maximum: 28, description: "UTC days of event counts, including today (default 7)." },
+                },
+                required: ["account_name"],
+            },
+        },
+        {
             name: "get_meta_ad_issues",
             description: "Find Meta ads with delivery issues — disapproved, in review, or with policy violations. " +
                 "Checks effective_status, issues_info (delivery error code and summary) and ad_review_feedback " +
@@ -14831,6 +14848,52 @@ async function dispatchToolCall(name, args = {}) {
                     result = { error: `Unknown action '${action}'. Valid: list, read, create, update, delete, preview, execute, history.` };
                 }
             } catch (e) { result = { error: e.message }; }
+        }
+
+    } else if (name === "get_meta_pixel_health") {
+        const resolved = resolveAccount(META_ACCOUNTS, args.account_name);
+        if (resolved.error) {
+            result = { error: `${resolved.error}. Available Meta accounts: ${Object.values(META_ACCOUNTS).map(a => a.name).join(", ")}` };
+        } else {
+            const [accountId, info] = resolved.match;
+            try {
+                const all = await metaGetAll(`${metaActId(accountId)}/adspixels`, {
+                    fields: "id,name,last_fired_time,is_unavailable,creation_time", limit: 50,
+                });
+                const pixels = args.pixel_id ? all.filter(p => String(p.id) === args.pixel_id) : all;
+                if (args.pixel_id && !pixels.length) {
+                    result = { error: `Pixel ${args.pixel_id} is not shared with ${info.name}. Pixels on this account: ${all.map(p => `${p.name} (${p.id})`).join(", ") || "none"}` };
+                } else {
+                    const nowMs = Date.now();
+                    const win = metaPixel.statsWindow(nowMs, args.days);
+                    const out = [];
+                    for (const p of pixels) {
+                        const row = { id: p.id, name: p.name, ...metaPixel.pixelStatus(p, nowMs) };
+                        try {
+                            const stats = await metaGetAll(`${p.id}/stats`, {
+                                aggregation: "event", start_time: win.start_unix, end_time: win.end_unix,
+                            });
+                            Object.assign(row, metaPixel.summarizeStats(stats, { nowMs, days: win.days }));
+                        } catch (e) {
+                            row.stats_error = `Event counts unavailable: ${e.message}`;
+                        }
+                        out.push(row);
+                    }
+                    const firing = out.filter(p => p.status === "ACTIVE").length;
+                    const silentEvents = out.flatMap(p => (p.events || []).filter(e => e.status === "GONE_SILENT").map(e => `${p.name}: ${e.event}`));
+                    result = {
+                        account: info.name,
+                        account_id: metaActId(accountId),
+                        pixel_count: out.length,
+                        pixels: out,
+                        message: !out.length ? "No pixels are shared with this ad account."
+                            : `${firing}/${out.length} pixel(s) fired in the last 24h.` +
+                              (silentEvents.length ? ` Gone silent (no fires in ${metaPixel.GONE_SILENT_HOURS}h): ${silentEvents.join("; ")}.` : ""),
+                    };
+                }
+            } catch (e) {
+                result = { account: info.name, error: e.message };
+            }
         }
 
     } else if (name === "get_meta_ad_issues") {
