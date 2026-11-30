@@ -409,6 +409,11 @@
           "text": "2026-11-29: Dec built PAUSED. 'NSW | Prospecting | December 2026 | Traffic LPV' (120249606785080240) CBO $750 lifetime, 3 ad sets (Lookalike 1%, Product Interest, Business Owners) x 2 reels, ends 12/31. 'NSW | Retargeting | December 2026 | Traffic LPV' (120249606789200240) $210 lifetime is an EMPTY shell: ad set copy failed with Meta 'Invalid parameter' (Nov RT ad set has targeting_automation.individual_setting); needs RT ad set rebuilt. Enable on/after 12/1 (start dates show 11/29, paused). Dec target $960 of $1,000.",
           "added": "2026-11-29",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29 (supersedes earlier 11/29 note): Dec fully built, start 12/1, end 12/31, ALL PAUSED, reusing Nov creatives. Prospecting 120249606785080240 ($750 CBO): Lookalike 1% 120249606851590240, Product Interest 120249606851880240, Business Owners 120249606852250240, 2 reels each. Retargeting 120249606789200240 ($210 CBO): Retargeting ad set 120249606844350240, 2 reels (individual_setting dropped from targeting; it broke the copy). 3 partial copies (start 11/29) ARCHIVED. Total $960 of $1,000.",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
         }
       ]
     },
@@ -468,6 +473,11 @@
         },
         {
           "text": "2026-11-29: Dec campaign 'EANF | Leads | Dec 2026' (120252716620110542) built PAUSED from Nov copy, ends 12/31. Enable on/after 12/1 (ad set start shows 11/29, can't edit; paused so no Nov spend). 7 ad sets, $627 lifetime: FSA-HSA $175 (1 of 3 ads: Reel 1 FSA only), Cataracts $154, Surgery Patients $114, Style+College $65 (3 ads), Caregivers $51, LASIK Subdomain $35, LASIK $33 (Meta min $32.20). NOT copied (copy timed out): Myopia | Parents ad set, Website RT | Pediatric ad set, FSA Reel 2/Reel 3 ads. Myopia/RT creative is 'Back to School' (stale for Dec). ~$73 of $700 unallocated.",
+          "added": "2026-11-29",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-11-29 (supersedes earlier 11/29 note): 'EANF | Leads | Dec 2026' (120252716620110542) fully rebuilt, all 9 ad sets + 13 ads, start 12/1, end 12/31, ALL PAUSED, reusing Nov creative IDs. $693 lifetime: FSA-HSA $175 (120252716830860542, 3 ads), Cataracts $154 (…835290542), Surgery Patients $114 (…838510542), Style+College $65 (…833520542, 3 ads), Caregivers $51 (…839270542), LASIK Subdomain $35 SEARCH (…841260542), LASIK $33 (…840090542), Myopia $33 (…843810542), Website RT $33 (…844590542). All ViewContent except Subdomain=Search. Myopia + RT ads were PAUSED mid-Nov (creative 'Schedule Your Child's Eye Exam'); decide whether to enable them. 7 partial copies (start 11/29) ARCHIVED. Attribution left at Meta default (Nov was 7d click only).",
           "added": "2026-11-29",
           "expires": "2026-12-31"
         }
