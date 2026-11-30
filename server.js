@@ -8974,7 +8974,7 @@ function makeServer() {
                                         "or to copy an existing ad set's targeting as-is. House defaults (locales [6], targeting_relaxation_types off, " +
                                         "advantage_audience 0, device_platforms mobile+desktop on manual placements) still fill any keys it leaves out.",
                                 },
-                                promoted_object: { type: "object", description: "Required for OFFSITE_CONVERSIONS. Example: {pixel_id: '123', custom_event_type: 'Lead'}" },
+                                promoted_object: { type: "object", description: "Required for OFFSITE_CONVERSIONS. Standard pixel event: {pixel_id: '123', custom_event_type: 'LEAD'}. Custom conversion: pass {custom_conversion_id: '456'} alone — Meta rejects it combined with pixel_id (subcode 1885014); the conversion already belongs to its pixel." },
                                 destination_type: { type: "string", enum: ["WEBSITE", "ON_AD", "MESSENGER", "WHATSAPP", "INSTAGRAM_DIRECT", "PHONE_CALL", "APP", "UNDEFINED"], description: "Where the conversion happens (Meta's 'conversion location'). E.g. WEBSITE for pixel conversions in an OUTCOME_LEADS campaign, ON_AD for instant forms. Omit to let Meta default." },
                                 start_time: { type: "string", description: "ISO 8601 start time (optional)" },
                                 end_time:   { type: "string", description: "ISO 8601 end time (optional)" },
