@@ -23,14 +23,15 @@
     "alderwood": {
       "customer": "Volume Nine",
       "billing_type": "recurring",
-      "active": true,
+      "active": false,
       "line_items": [
         {
           "product_service": "Google Ads",
           "description": "Alderwood Pyschological Management",
           "rate": 400
         }
-      ]
+      ],
+      "notes": "Inactive: removed from billing and tracking 2026-12-01."
     },
     "ctc": {
       "customer": "Volume Nine",

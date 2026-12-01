@@ -262,15 +262,6 @@
         }
       ]
     },
-    "9040402786": {
-      "name": "Alderwood Psychological",
-      "budget": 650,
-      "mcc": "7631184147",
-      "health": {
-        "conversion_type": "lead",
-        "conversion_dry_spell_hours": 48
-      }
-    },
     "8459391760": {
       "name": "Outside The Breadbox",
       "budget": 375,
