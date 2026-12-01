@@ -23,7 +23,7 @@
     "alderwood": {
       "customer": "Volume Nine",
       "billing_type": "recurring",
-      "active": false,
+      "active": true,
       "line_items": [
         {
           "product_service": "Google Ads",
@@ -31,7 +31,9 @@
           "rate": 400
         }
       ],
-      "notes": "Inactive: removed from billing and tracking 2026-12-01."
+      "bill_in_arrears": true,
+      "end_date": "2026-12-31",
+      "notes": "Removed from tracking 2026-12-01; last day of service 2026-11-30. Final invoice is the December run (November service). Stops billing after 2026-12."
     },
     "ctc": {
       "customer": "Volume Nine",
