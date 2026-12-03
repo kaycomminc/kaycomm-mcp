@@ -5,7 +5,8 @@
     "default_invoice_day": 1,
     "source": "kaycomm-mcp/billing.json is the source of truth; this page embeds a copy.",
     "setup_fee_format": "Optional per client: setup_fee {amount, month: YYYY-MM, description?}. Pre-fills the Setup column in that month; can also be typed in for any client on the page.",
-    "bill_in_arrears_format": "Optional per client: bill_in_arrears true labels each invoice line with the previous month (service month), e.g. a November invoice reads \"October\"."
+    "bill_in_arrears_format": "Optional per client: bill_in_arrears true labels each invoice line with the previous month (service month), e.g. a November invoice reads \"October\".",
+    "agency_owner_format": "Optional per client: agency and agency_owner. Shown as a tooltip on the client name; not written to the CSV."
   },
   "clients": {
     "blvd_carroll": {
@@ -18,7 +19,10 @@
           "description": "BLVD Carroll",
           "rate": 600
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "alderwood": {
       "customer": "Volume Nine",
@@ -33,7 +37,9 @@
       ],
       "bill_in_arrears": true,
       "end_date": "2026-12-31",
-      "notes": "Removed from tracking 2026-12-01; last day of service 2026-11-30. Final invoice is the December run (November service). Stops billing after 2026-12."
+      "notes": "Removed from tracking 2026-12-01; last day of service 2026-11-30. Final invoice is the December run (November service). Stops billing after 2026-12.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "ctc": {
       "customer": "Volume Nine",
@@ -45,7 +51,12 @@
           "description": "CTC Paid Search Management",
           "rate": 400
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "end_date": "2026-11-30",
+      "notes": "Client ended contract; last day of service 2026-10-31. Final invoice is the November run (October service). Stops billing after 2026-11.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "enzoic": {
       "customer": "Volume Nine",
@@ -57,7 +68,10 @@
           "description": "Enzoic Google Ads",
           "rate": 800
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "nationwide_sw": {
       "customer": "Volume Nine",
@@ -69,7 +83,10 @@
           "description": "Nationwide Southwest",
           "rate": 650
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "otb": {
       "customer": "Volume Nine",
@@ -81,7 +98,10 @@
           "description": "OTB",
           "rate": 150
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "summit_express": {
       "customer": "Volume Nine",
@@ -93,7 +113,10 @@
           "description": "Summit Express Management",
           "rate": 2000
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "woca": {
       "customer": "Volume Nine",
@@ -105,7 +128,10 @@
           "description": "WOCA Woodcare",
           "rate": 400
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "la_loma": {
       "customer": "Volume Nine",
@@ -115,9 +141,12 @@
         {
           "product_service": "Google Ads",
           "description": "La Loma",
-          "rate": 600
+          "rate": 500
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "charlies_soap": {
       "customer": "Volume Nine",
@@ -129,7 +158,10 @@
           "description": "Charlie's Soap",
           "rate": 1000
         }
-      ]
+      ],
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "v9_ads": {
       "customer": "Volume Nine",
@@ -142,12 +174,15 @@
           "rate": 350
         }
       ],
-      "notes": "Inactive: V9 took its ads in-house 2026-10-04."
+      "bill_in_arrears": true,
+      "notes": "Inactive: not live (confirmed 2026-11-01).",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "axis_office": {
       "customer": "Volume Nine",
       "billing_type": "recurring",
-      "active": true,
+      "active": false,
       "line_items": [
         {
           "product_service": "Google Ads",
@@ -155,18 +190,34 @@
           "rate": 1500
         }
       ],
-      "notes": "Starts 2026-10-01 (WorkSuite: AO Monthly Ads Management - Recurring, $1,500). One-time $500 setup not yet charged: billed on the October 2026 invoice.",
+      "notes": "Inactive: Jason dropped Axis Office from billing permanently on 2026-12-03 (not billed for the December run or after). Starts 2026-10-01 (WorkSuite: AO Monthly Ads Management - Recurring, $1,500). One-time $500 setup is billed as a separate invoice (axis_office_setup).",
       "start_date": "2026-10-01",
-      "setup_fee": {
-        "amount": 500,
-        "month": "2026-10",
-        "description": "AO: One-Time Setup"
-      }
+      "bill_in_arrears": true,
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
+    },
+    "axis_office_setup": {
+      "customer": "Volume Nine",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-30",
+      "line_items": [
+        {
+          "product_service": "Google Ads",
+          "description": "Axis Office - One-Time Setup Fee",
+          "rate": 500
+        }
+      ],
+      "bill_in_arrears": true,
+      "notes": "Separate invoice for the never-billed Axis Office setup (October service). One month only.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "emri": {
       "customer": "Volume Nine",
       "billing_type": "recurring",
-      "active": true,
+      "active": false,
       "line_items": [
         {
           "product_service": "Google Ads",
@@ -176,7 +227,9 @@
       ],
       "start_date": "2026-11-01",
       "bill_in_arrears": true,
-      "notes": "Expected launch 2026-10-01. Billed in arrears: the November invoice covers October service."
+      "notes": "Inactive: not live or billed as of 2026-11-01. Re-activate when it launches.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
     },
     "eye_associates": {
       "customer": "G Williams",
@@ -188,7 +241,27 @@
           "description": "Eye Associates of NF",
           "rate": 500
         }
-      ]
+      ],
+      "notes": "Google fee. Meta is a separate invoice (eye_associates_meta) at G's request.",
+      "agency": "Grova Creative",
+      "agency_owner": "G Williams"
+    },
+    "eye_associates_meta": {
+      "customer": "G Williams",
+      "billing_type": "recurring",
+      "active": true,
+      "line_items": [
+        {
+          "product_service": "Facebook Ads",
+          "description": "Eye Associates of NF Meta Ads",
+          "rate": 1400
+        }
+      ],
+      "start_date": "2026-11-01",
+      "end_date": "2026-12-31",
+      "notes": "Meta $1,400/mo Nov-Dec 2026, separate invoice per G. October Meta ($1,900) already billed and paid.",
+      "agency": "Grova Creative",
+      "agency_owner": "G Williams"
     },
     "gulf_coast": {
       "customer": "G Williams",
@@ -201,7 +274,9 @@
           "rate": 4000
         }
       ],
-      "notes": "Inactive: engagement ended 2026-09-15."
+      "notes": "Inactive: engagement ended 2026-09-15.",
+      "agency": "Grova Creative",
+      "agency_owner": "G Williams"
     },
     "florida_state_guard": {
       "customer": "Adele Creative",
@@ -226,7 +301,9 @@
           "rate": 1607
         }
       ],
-      "notes": "Inactive since 2026-09-21: removed from tracking."
+      "notes": "Inactive since 2026-09-21: removed from tracking.",
+      "agency": "Adele Creative",
+      "agency_owner": "Lauren Wooton"
     },
     "phq_ads": {
       "customer": "Adele Creative",
@@ -240,7 +317,115 @@
           "description": "PHQ Ads",
           "rate": 2550
         }
-      ]
+      ],
+      "agency": "Adele Creative",
+      "agency_owner": "Lauren Wooton"
+    },
+    "contractors_recycling": {
+      "customer": "Volume Nine",
+      "billing_type": "recurring",
+      "active": true,
+      "line_items": [
+        {
+          "product_service": "Google Ads",
+          "description": "Contractor's Recycling",
+          "rate": 750
+        }
+      ],
+      "start_date": "2026-11-01",
+      "bill_in_arrears": true,
+      "notes": "Quote 8/20/2026: $750/mo management. Live ~10/16; October billed in full. WorkSuite task still to be created by V9.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
+    },
+    "contractors_recycling_setup": {
+      "customer": "Volume Nine",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-30",
+      "line_items": [
+        {
+          "product_service": "Google Ads",
+          "description": "Contractor's Recycling - One-Time Setup Fee",
+          "rate": 750
+        }
+      ],
+      "bill_in_arrears": true,
+      "notes": "Separate invoice for the one-time $750 setup. One month only.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
+    },
+    "pcl_nov": {
+      "customer": "Volume Nine",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31",
+      "line_items": [
+        {
+          "product_service": "Google Ads & Meta Management",
+          "description": "PCL Construction",
+          "rate": 500
+        }
+      ],
+      "bill_in_arrears": true,
+      "notes": "One-time catch-up invoice for November 2026 PCL management (never billed), added 2026-12-03. October still being confirmed by Jason. December service is billed separately on the January run (pcl_dec).",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
+    },
+    "pcl_dec": {
+      "customer": "Volume Nine",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-31",
+      "line_items": [
+        {
+          "product_service": "Google Ads & Meta Management",
+          "description": "PCL Construction",
+          "rate": 500
+        }
+      ],
+      "bill_in_arrears": true,
+      "notes": "Final PCL invoice: December 2026 service, billed on the 1/1/2027 run. Flight ends 12/31/2026; no PCL billing after this. Rate assumed same as November ($500); review before sending.",
+      "agency": "Volume Nine",
+      "agency_owner": "Natalie Henley"
+    },
+    "flhsmv_holiday_deposit": {
+      "customer": "Adele Creative",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-30",
+      "line_items": [
+        {
+          "product_service": "Google Ads + Meta",
+          "description": "FLHSMV Holiday Campaign (11/6-12/31) - 50% Deposit of $15,000 gross media. Meta: $9,000, 1,050,000 impressions guaranteed. YouTube (:15, CPV): $6,000, 120,000 completed views guaranteed.",
+          "rate": 7500
+        }
+      ],
+      "notes": "$15,000 total gross media (Meta $9,000 / 1,050,000 impressions; YouTube :15 CPV $6,000 / 120,000 completed views); 50% now, 50% at end of flight (12/31). Pre-billed. Final 50% invoice still to be added.",
+      "agency": "Adele Creative",
+      "agency_owner": "Lauren Wooton"
+    },
+    "flhsmv_holiday_final": {
+      "customer": "Adele Creative",
+      "billing_type": "recurring",
+      "active": true,
+      "start_date": "2027-01-01",
+      "end_date": "2027-01-31",
+      "line_items": [
+        {
+          "product_service": "Google Ads + Meta",
+          "description": "FLHSMV Holiday Campaign (11/6-12/31) - Final 50% of $15,000 gross media. Meta: $9,000, 1,050,000 impressions guaranteed. YouTube (:15, CPV): $6,000, 120,000 completed views guaranteed.",
+          "rate": 7500
+        }
+      ],
+      "bill_in_arrears": true,
+      "notes": "Final 50% of the FLHSMV Holiday campaign, billed on the 1/1/2027 run after the 12/31 flight ends. Confirm delivery goals were met before sending.",
+      "agency": "Adele Creative",
+      "agency_owner": "Lauren Wooton"
     }
   }
 }
