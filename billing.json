@@ -182,7 +182,7 @@
     "axis_office": {
       "customer": "Volume Nine",
       "billing_type": "recurring",
-      "active": false,
+      "active": true,
       "line_items": [
         {
           "product_service": "Google Ads",
@@ -190,8 +190,9 @@
           "rate": 1500
         }
       ],
-      "notes": "Inactive: Jason dropped Axis Office from billing permanently on 2026-12-03 (not billed for the December run or after). Starts 2026-10-01 (WorkSuite: AO Monthly Ads Management - Recurring, $1,500). One-time $500 setup is billed as a separate invoice (axis_office_setup).",
+      "notes": "Ended: November 2026 service is the final invoice (QB #1910, $1,500, billed on the December run after the client confirmed on 2026-12-03; uploaded to WorkSuite task 3410). Jason had first dropped Axis on 2026-12-03. No billing for December service or later. WorkSuite: AO Monthly Ads Management - Recurring, $1,500. One-time $500 setup was billed separately (axis_office_setup).",
       "start_date": "2026-10-01",
+      "end_date": "2026-12-31",
       "bill_in_arrears": true,
       "agency": "Volume Nine",
       "agency_owner": "Natalie Henley"
