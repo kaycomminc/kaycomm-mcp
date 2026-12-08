@@ -278,6 +278,19 @@ carries only live rows. `"inactive": true` works too, with a generic reason. A
 row carrying `error` is still a live row — a real failure is never filed away as
 an expected skip. Remove the key when access is restored.
 
+## Account notes
+
+`manage_accounts` → `update` edits the known-context notes that routines read
+through `action=context`. Notes are allowed on the GitHub-synced cloud server.
+
+- `add_note` (+ optional `note_expires`, default 30 days) appends a note.
+- `remove_note` takes an array of note texts and removes each note whose full
+  text matches exactly (surrounding whitespace ignored). The other notes keep
+  their `added` and `expires` dates. A partial text is refused, and the error
+  lists the notes that contain it so the exact text can be copied. It can be
+  combined with `add_note` (remove first, then add) but not with `clear_notes`.
+- `clear_notes` removes every note on the account (applied before `add_note`).
+
 ## Lifetime budgets and pacing confidence
 
 `current_daily_budget` sums enabled **daily** budgets, so a Meta campaign on a

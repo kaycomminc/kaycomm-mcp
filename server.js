@@ -276,16 +276,25 @@ function manageAccounts(args) {
                     if (args[f] != null) changes[f] = args[f];
                 }
                 if (args.inactive != null) changes.inactive = args.inactive || null;
-                if (args.clear_notes || args.add_note) {
+                let noteError = null, removedNotes = null;
+                if (args.remove_note?.length) {
+                    const sel = selectNotesToRemove(store[id].notes || [], args.remove_note, { clearNotes: args.clear_notes });
+                    if (sel.error) noteError = sel;
+                    else removedNotes = sel.removed;
+                }
+                if (!noteError && (args.clear_notes || args.add_note || removedNotes)) {
                     const today = getDateInfo().today;
-                    const notes = args.clear_notes ? [] : [...(store[id].notes || [])];
+                    let notes = args.clear_notes ? [] : [...(store[id].notes || [])];
+                    if (removedNotes) notes = notes.filter(n => !removedNotes.includes(n));
                     if (args.add_note) notes.push({ text: args.add_note, added: today, expires: args.note_expires || addDays(today, NOTE_DEFAULT_TTL_DAYS) });
                     changes.notes = notes.length ? notes : null;
                 }
-                if (!Object.keys(changes).length) {
-                    result = { error: "No fields to update. Provide name, budget, mcc, ga4, nc_budget, flight_start, flight_end, budget_schedule, campaign_budgets, health, page_id, cpv_goal, inactive, add_note, or clear_notes." };
+                if (noteError) {
+                    result = noteError;
+                } else if (!Object.keys(changes).length) {
+                    result = { error: "No fields to update. Provide name, budget, mcc, ga4, nc_budget, flight_start, flight_end, budget_schedule, campaign_budgets, health, page_id, cpv_goal, inactive, add_note, remove_note, or clear_notes." };
                 } else if (!confirm) {
-                    result = { dry_run: true, message: "DRY RUN — set confirm=true to save", platform, id, current: store[id], changes };
+                    result = { dry_run: true, message: "DRY RUN — set confirm=true to save", platform, id, current: store[id], changes, ...(removedNotes ? { removing_notes: removedNotes } : {}) };
                 } else {
                     Object.assign(store[id], changes);
                     for (const [k, v] of Object.entries(changes)) if (v === null) delete store[id][k];
@@ -309,6 +318,28 @@ function manageAccounts(args) {
         }
     }
     return result;
+}
+
+// remove_note: each entry must equal one note's full text (trimmed). Notes
+// have no IDs, so exact text is the identifier; a partial string only returns
+// the notes that contain it, to copy from. Every copy of a matched text goes.
+function selectNotesToRemove(notes, texts, { clearNotes } = {}) {
+    if (clearNotes) return { error: "Use remove_note or clear_notes, not both." };
+    const removed = [];
+    for (const raw of texts) {
+        const want = String(raw).trim();
+        const hits = notes.filter(n => String(n.text).trim() === want);
+        if (!hits.length) {
+            const lower = want.toLowerCase();
+            const candidates = notes.filter(n => String(n.text).toLowerCase().includes(lower));
+            return {
+                error: `remove_note must be a note's full text. No note matches exactly: '${want.slice(0, 80)}'.`,
+                ...(candidates.length ? { candidates } : { notes }),
+            };
+        }
+        for (const h of hits) if (!removed.includes(h)) removed.push(h);
+    }
+    return { removed };
 }
 
 // Replace the in-memory accounts with a file fetched from GitHub.
@@ -352,6 +383,7 @@ function describeAccountsChange(args) {
     const who = store[id]?.name || id;
     const parts = [];
     if (args.clear_notes) parts.push("clear notes");
+    if (args.remove_note?.length) parts.push(`remove ${args.remove_note.length} note${args.remove_note.length > 1 ? "s" : ""}`);
     if (args.add_note) parts.push("add note");
     if (args.page_id) parts.push(`set page_id ${args.page_id}`);
     return `${who}: ${parts.join(" + ") || action} (${args.platform} ${id})`;
@@ -7761,6 +7793,7 @@ function makeServer() {
                     add_note: { type: "string", description: "Append a known-context note all routines will see (e.g. 'Meta disabled; $2.5K redirected to Google until restored')." },
                     note_expires: { type: "string", description: "YYYY-MM-DD the add_note should be re-reviewed (default: 30 days out)." },
                     clear_notes: { type: "boolean", description: "Remove all notes on this account (applied before add_note)." },
+                    remove_note: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1, description: "Remove specific notes: each entry is a note's full text exactly as list/context shows it. A partial text errors and lists the notes containing it. Other notes keep their added/expires dates. Can combine with add_note, not with clear_notes." },
                     rule: { type: "string", description: "add_rule: standing instruction text every routine will follow (e.g. 'Ignore problems on PAUSED ads')." },
                     applies_to: { type: "array", items: { type: "string" }, description: "add_rule: routine names the rule is for (daily-watchdog, weekday-watchdog, weekly-optimization, launch-watch, morning-brief, optimization-tracker, billing-review). Default [\"all\"]." },
                     rule_expires: { type: "string", description: "add_rule: optional YYYY-MM-DD after which the rule stops applying." },
@@ -11316,7 +11349,7 @@ async function dispatchToolCall(name, args = {}) {
         const synced = accountsSync.enabled && !["list", "context"].includes(action);
         const allowed = synced ? syncedWriteAllowed(args) : { ok: true };
         if (!allowed.ok) {
-            result = { error: `This server only manages notes, routine rules and page_id (add_note, clear_notes, add_rule, remove_rule, page_id). ` +
+            result = { error: `This server only manages notes, routine rules and page_id (add_note, remove_note, clear_notes, add_rule, remove_rule, page_id). ` +
                 `Change ${allowed.fields.join(", ")} from the Mac (local server) and commit accounts.json to git.` };
         } else if (synced && args.confirm === true) {
             result = await accountsSync.exclusive(async () => {
