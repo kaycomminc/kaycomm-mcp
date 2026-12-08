@@ -444,38 +444,8 @@
       "notes": [
         {
           "text": "Ad account reused from old Bella Coastal client — paused 'Bella Coastal' campaigns are not EANF; ignore. EANF Oct flight (ended 10/31): single campaign 'EANF | Leads | Oct 2026' (OUTCOME_LEADS, ABO, optimizes pixel 951776337528814 Lead event), $950 net across 8 ad sets w/ lifetime budgets (Cataracts $170, Surgery Patients FL $130, Caregivers $80, Myopia $120, Optical Style+College $120, Optical FSA $130, Website RT 180d $120, LASIK Active <45 $80 — added 10/11), 10/10–10/31. Small per-ad-set budgets mean slow learning/few leads — expected.",
-          "added": "2026-10-09",
-          "expires": "2026-11-01"
-        },
-        {
-          "text": "Meta managed for Grova Creative (G Williams), runs through 2026-12-31. Meta media $950 Oct flight (10/10–10/31); $700/mo monthly pacing from 11/1. FLORIDA ONLY: no Georgia targeting (GA test postponed per G 10/9). Geos = areas around the 4 offices (Tallahassee, Perry, Quincy, Crawfordville) plus small/seasonal towns without advanced eye care (Blountstown, Apalachicola, etc.).",
-          "added": "2026-10-10",
-          "expires": "2026-12-31"
-        },
-        {
-          "text": "Conversion events: because of the health-domain block, Meta optimizes ViewContent (phone tap) on all ad sets and Search (form fill) on the LASIK Subdomain ad set — no Lead event. get_campaign_performance shows 0 leads by design; count conversions as fb_pixel_view_content + fb_pixel_search via get_meta_insights. Events are firing in Events Manager, but very few are attributed to ads (1 ViewContent, 0 Search on $705 as of 10/25).",
-          "added": "2026-10-25",
-          "expires": "2026-12-31"
-        },
-        {
-          "text": "Nov: campaign 'EANF | Leads | Nov 2026' (120252231300520542), copy of live Oct campaign, 11/1–11/30, $700 lifetime across 9 ad sets (RT $127, Cataracts $114, Myopia $88, FSA $86, Style $85, Patients $84, Caregivers $51, LASIK Subdomain $35, LASIK Active $30 — Meta min ~$29.43). 6 stale copied ad sets archived. Old 10/10 build renamed 'EANF | Leads | Oct 2026 (old)'. Dec needs a new campaign/budgets before 12/1.",
-          "added": "2026-11-01",
-          "expires": "2026-12-01"
-        },
-        {
-          "text": "2026-11-29: Dec campaign 'EANF | Leads | Dec 2026' (120252716620110542) built PAUSED from Nov copy, ends 12/31. Enable on/after 12/1 (ad set start shows 11/29, can't edit; paused so no Nov spend). 7 ad sets, $627 lifetime: FSA-HSA $175 (1 of 3 ads: Reel 1 FSA only), Cataracts $154, Surgery Patients $114, Style+College $65 (3 ads), Caregivers $51, LASIK Subdomain $35, LASIK $33 (Meta min $32.20). NOT copied (copy timed out): Myopia | Parents ad set, Website RT | Pediatric ad set, FSA Reel 2/Reel 3 ads. Myopia/RT creative is 'Back to School' (stale for Dec). ~$73 of $700 unallocated.",
-          "added": "2026-11-29",
-          "expires": "2026-12-31"
-        },
-        {
-          "text": "2026-11-29 (supersedes earlier 11/29 note): 'EANF | Leads | Dec 2026' (120252716620110542) fully rebuilt, all 9 ad sets + 13 ads, start 12/1, end 12/31, ALL PAUSED, reusing Nov creative IDs. $693 lifetime: FSA-HSA $175 (120252716830860542, 3 ads), Cataracts $154 (…835290542), Surgery Patients $114 (…838510542), Style+College $65 (…833520542, 3 ads), Caregivers $51 (…839270542), LASIK Subdomain $35 SEARCH (…841260542), LASIK $33 (…840090542), Myopia $33 (…843810542), Website RT $33 (…844590542). All ViewContent except Subdomain=Search. Myopia + RT ads were PAUSED mid-Nov (creative 'Schedule Your Child's Eye Exam'); decide whether to enable them. 7 partial copies (start 11/29) ARCHIVED. Attribution left at Meta default (Nov was 7d click only).",
-          "added": "2026-11-29",
-          "expires": "2026-12-31"
-        },
-        {
-          "text": "2026-12-08 (Jason): Back to School creative retired. In 'EANF | Leads | Dec 2026', ad set 'Website RT | Pediatric Page Visitors 180d' (120252716844590542, $33) now runs Myopia Control V3-1 (ad 120252716844940542, creative swapped from Back to School and renamed) + V3-2 (new ad 120252895378100542, copied from the Myopia prospecting ad set). The 'Myopia | Back to School | Image' ad is paused. No Back to School ads on Google. The RT audience is all site visitors 180d (not pediatric-only), so the myopia copy only fits the parents in it. Revisit the audience or creative for Jan.",
           "added": "2026-12-08",
-          "expires": "2026-12-31"
+          "expires": "2026-11-01"
         }
       ]
     },
