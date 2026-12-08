@@ -32,9 +32,8 @@ const GOOGLE_TOOLS = new Set([
 ]);
 
 const META_ACTIONS = {
-  // Actions in these tools are account-scoped by name and do not carry a raw
-  // object identifier.  They are listed here to make the write boundary
-  // explicit; no membership call is needed for them.
+  // Write actions in these tools. Most are account-scoped by name; the raw IDs
+  // some carry (manage_meta duplicate level=ad) are checked in metaChecks.
   manage_meta: new Set(['pause', 'resume', 'archive', 'set_daily_budget', 'duplicate']),
   manage_meta_ad_rules: new Set(['read', 'update', 'delete', 'preview', 'execute', 'history']),
   manage_meta_leads: new Set(['create_form']),
@@ -337,6 +336,9 @@ function metaChecks(name, args) {
       addMetaCheck(checks, adSet.promoted_object?.pixel_id, 'adspixels', 'Pixel ID');
       for (const ad of adSet.ads || []) addMetaCheck(checks, ad.creative_id, 'adcreatives', 'Creative ID');
     }
+  } else if (name === 'manage_meta' && args.action === 'duplicate' && args.level === 'ad') {
+    addMetaCheck(checks, args.ad_id, 'ads', 'Ad ID');
+    addMetaCheck(checks, args.destination_adset_id, 'adsets', 'Destination ad set ID');
   } else if (name === 'create_meta_audience') {
     addMetaCheck(checks, args.seed_audience_id, 'customaudiences', 'Seed audience ID');
     addMetaCheck(checks, args.campaign_id, 'campaigns', 'Campaign ID');

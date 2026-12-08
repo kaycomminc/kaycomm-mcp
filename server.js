@@ -7347,6 +7347,7 @@ function makeServer() {
             description: "View and manage Meta Ads campaigns, ad sets, and ads — list, pause, resume, archive, update budgets, or duplicate. " +
                 "Dry run by default. Set confirm=true to apply changes. " +
                 "Actions: list_campaigns, list_adsets, get_adset, list_ads, list_creatives, get_creative_details, pause, resume, archive, set_daily_budget, duplicate. " +
+                "duplicate copies a campaign (with its ad sets and ads) or an ad set by target name; with level=ad it copies one ad (same creative) by ad_id into destination_adset_id (default: its own ad set). " +
                 "list_adsets filters in Graph by campaign, target (ad set name), status_filter and limit, and returns targeting_raw (full spec) plus custom/excluded audiences as {id, name}. " +
                 "get_adset returns one ad set's full targeting, optimization/billing/bid settings, promoted_object, budgets, schedule and campaign. " +
                 "Both return daily_min_spend / daily_spend_cap (CBO ad set spend limits, dollars) and spend {period, amount, impressions} for spend_period (default this_month).",
@@ -7367,16 +7368,18 @@ function makeServer() {
                     },
                     limit: { type: "number", description: "list_adsets only: max ad sets to return (default 50, max 500)." },
                     adset_id: { type: "string", description: "get_adset: the ad set ID." },
+                    ad_id: { type: "string", pattern: "^[0-9]+$", description: "duplicate (level=ad) only: exact ID of the ad to copy. Run list_ads to find it." },
+                    destination_adset_id: { type: "string", pattern: "^[0-9]+$", description: "duplicate (level=ad) only: ad set ID to copy the ad into (any ad set in the same account). Omit to copy within the source ad's own ad set." },
                     spend_period: {
                         type: "string", enum: ["today", "yesterday", "this_month", "last_month", "last_7d", "last_30d", "lifetime", "none"],
                         description: "list_adsets / get_adset: period for each ad set's spend (default this_month, account timezone). none skips the insights read.",
                     },
                     level: {
                         type: "string",
-                        description: "Whether target is a campaign, adset, or ad (default: campaign for duplicate, adset for others)",
+                        description: "Whether target is a campaign, adset, or ad (default: campaign for duplicate, adset for others). duplicate with level=ad uses ad_id instead of target.",
                         enum: ["campaign", "adset", "ad"],
                     },
-                    new_name: { type: "string", description: "Name for the duplicated campaign or ad set. Optional for duplicate — defaults to 'Copy of [original name]'." },
+                    new_name: { type: "string", description: "Name for the duplicated campaign, ad set, or ad. Optional for duplicate — defaults to 'Copy of [original name]'." },
                     status:   { type: "string", enum: ["PAUSED", "ACTIVE", "INHERITED_FROM_SOURCE"], description: "Status for the duplicate (default: PAUSED)." },
                     start_time:      { type: "string", description: "duplicate (campaign level) only: ISO 8601 start time for the copy (e.g. '2026-09-01T00:00:00-0600'). Omit to inherit from source." },
                     stop_time:       { type: "string", description: "duplicate (campaign level) only: ISO 8601 end time for the copy. Omit to inherit from source." },
@@ -10736,7 +10739,14 @@ async function dispatchToolCall(name, args = {}) {
                 } else if (action === "duplicate") {
                     const dupLevel  = args.level || "campaign";
                     const dupStatus = (args.status || "PAUSED").toUpperCase();
-                    if (!args.target) {
+                    if (dupLevel === "ad") {
+                        // Ad level: exact IDs only; ownership of ad_id and
+                        // destination_adset_id is verified before dispatch.
+                        result = await require('./src/meta-ad-copy').duplicateAd({
+                            adId: args.ad_id, destinationAdsetId: args.destination_adset_id,
+                            newName: args.new_name, status: dupStatus, confirm, account: acctInfo.name,
+                        }, { metaGet, metaPost, metaCopyOne });
+                    } else if (!args.target) {
                         result = { error: "'target' is required for duplicate. Run list_campaigns or list_adsets first to find the name." };
                     } else if (dupLevel === "campaign") {
                         // Use the same recursive shallow-copy as duplicate_meta_campaign

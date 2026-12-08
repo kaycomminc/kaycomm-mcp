@@ -449,6 +449,25 @@ filter finds unattached creatives for reconciliation. The retired
 settings alongside it; those individual settings are retained. Bundle-only
 legacy creatives require explicit migration.
 
+### Copy a Meta ad into another ad set
+
+`manage_meta` → `duplicate` with `level: "ad"` copies one ad, with the same
+creative, via Graph `/copies`. Pass the exact `ad_id` (from `list_ads`) and
+`destination_adset_id`; omit `destination_adset_id` to copy within the source
+ad's own ad set. `target` is not used at this level, so a confirmed copy never
+resolves a partial name. Both IDs must belong to the selected account
+(`TARGET_ACCOUNT_MISMATCH` otherwise, on dry runs too).
+
+- `new_name` defaults to `Copy of <source name>`; `status` defaults to `PAUSED`
+  (`ACTIVE` and `INHERITED_FROM_SOURCE` are also accepted).
+- The dry run shows the source ad, its creative and ad set, and the destination
+  ad set and campaign. It warns when the destination is in a different campaign
+  (Meta rejects creatives that don't fit that campaign's objective) or when an
+  `ACTIVE` copy lands in an ad set that is not delivering.
+- If the copy succeeds but the rename fails, the result is partial with
+  `new_id` and `rename_error`; rename with `update_meta_object` instead of
+  copying again.
+
 ### Set or replace UTM tracking on a live Meta ad
 
 `retag_meta_ad` sets the `url_tags` (UTM) tracking on an ad that is already
