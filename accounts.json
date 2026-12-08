@@ -471,6 +471,11 @@
           "text": "2026-11-29 (supersedes earlier 11/29 note): 'EANF | Leads | Dec 2026' (120252716620110542) fully rebuilt, all 9 ad sets + 13 ads, start 12/1, end 12/31, ALL PAUSED, reusing Nov creative IDs. $693 lifetime: FSA-HSA $175 (120252716830860542, 3 ads), Cataracts $154 (…835290542), Surgery Patients $114 (…838510542), Style+College $65 (…833520542, 3 ads), Caregivers $51 (…839270542), LASIK Subdomain $35 SEARCH (…841260542), LASIK $33 (…840090542), Myopia $33 (…843810542), Website RT $33 (…844590542). All ViewContent except Subdomain=Search. Myopia + RT ads were PAUSED mid-Nov (creative 'Schedule Your Child's Eye Exam'); decide whether to enable them. 7 partial copies (start 11/29) ARCHIVED. Attribution left at Meta default (Nov was 7d click only).",
           "added": "2026-11-29",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-08 (Jason): Back to School creative retired. In 'EANF | Leads | Dec 2026', ad set 'Website RT | Pediatric Page Visitors 180d' (120252716844590542, $33) now runs Myopia Control V3-1 (ad 120252716844940542, creative swapped from Back to School and renamed) + V3-2 (new ad 120252895378100542, copied from the Myopia prospecting ad set). The 'Myopia | Back to School | Image' ad is paused. No Back to School ads on Google. The RT audience is all site visitors 180d (not pediatric-only), so the myopia copy only fits the parents in it. Revisit the audience or creative for Jan.",
+          "added": "2026-12-08",
+          "expires": "2026-12-31"
         }
       ]
     },
