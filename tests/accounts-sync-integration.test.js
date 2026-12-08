@@ -139,3 +139,43 @@ test('dry run on the synced server does not touch GitHub', async () => {
   assert.equal(result.dry_run, true);
   assert.equal(gh.puts.length, before);
 });
+
+test('remove_note drops only the exact-text notes and keeps the others intact', async () => {
+  for (const [text, expires] of [['Keep me', '2026-12-31'], ['Drop me', '2026-12-31'], ['Also drop', '2026-11-01']]) {
+    const r = await manage({ action: 'update', platform: 'meta', id: 'act_9', add_note: text, note_expires: expires, confirm: true });
+    assert.equal(r.success, true);
+  }
+  const kept = JSON.parse(gh.text).meta.act_9.notes.find(n => n.text === 'Keep me');
+
+  const preview = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Drop me', ' Also drop '] });
+  assert.equal(preview.dry_run, true);
+  assert.deepEqual(preview.removing_notes.map(n => n.text), ['Drop me', 'Also drop']);
+
+  const before = gh.puts.length;
+  const result = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Drop me', 'Also drop'], confirm: true });
+  assert.equal(result.success, true);
+  assert.equal(gh.puts.length, before + 1);
+  assert.equal(gh.puts.at(-1).message, 'accounts: Meta Client: remove 2 notes (meta act_9) [via Railway]');
+  const notes = JSON.parse(gh.text).meta.act_9.notes;
+  assert.deepEqual(notes, [kept]); // original added/expires preserved
+});
+
+test('remove_note with partial text errors with candidates and writes nothing', async () => {
+  const before = gh.puts.length;
+  const result = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Keep'], confirm: true });
+  assert.match(result.error, /full text/);
+  assert.deepEqual(result.candidates.map(n => n.text), ['Keep me']);
+  assert.equal(gh.puts.length, before);
+  assert.equal(JSON.parse(gh.text).meta.act_9.notes.length, 1);
+});
+
+test('remove_note cannot be combined with clear_notes; removing the last note clears the field', async () => {
+  const both = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Keep me'], clear_notes: true });
+  assert.match(both.error, /not both/);
+  const r = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Keep me'], add_note: 'Replacement', confirm: true });
+  assert.equal(r.success, true);
+  assert.deepEqual(JSON.parse(gh.text).meta.act_9.notes.map(n => n.text), ['Replacement']);
+  const last = await manage({ action: 'update', platform: 'meta', id: 'act_9', remove_note: ['Replacement'], confirm: true });
+  assert.equal(last.success, true);
+  assert.equal(JSON.parse(gh.text).meta.act_9.notes, undefined);
+});

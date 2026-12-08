@@ -77,6 +77,7 @@ test("accounts sync: exclusive runs callers one at a time, even after a failure"
 test("syncedWriteAllowed: notes and routine rules only", () => {
     assert.ok(syncedWriteAllowed({ action: "update", platform: "google", id: "1", add_note: "x", note_expires: "2026-10-01", confirm: true }).ok);
     assert.ok(syncedWriteAllowed({ action: "update", platform: "google", id: "1", clear_notes: true }).ok);
+    assert.ok(syncedWriteAllowed({ action: "update", platform: "google", id: "1", remove_note: ["x"], confirm: true }).ok);
     assert.ok(syncedWriteAllowed({ action: "add_rule", rule: "x", confirm: true }).ok);
     assert.ok(syncedWriteAllowed({ action: "remove_rule", rule_id: "r1" }).ok);
     assert.ok(syncedWriteAllowed({ action: "context" }).ok);
