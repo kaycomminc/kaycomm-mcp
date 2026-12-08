@@ -461,6 +461,11 @@
           "text": "Nov: campaign 'EANF | Leads | Nov 2026' (120252231300520542), copy of live Oct campaign, 11/1–11/30, $700 lifetime across 9 ad sets (RT $127, Cataracts $114, Myopia $88, FSA $86, Style $85, Patients $84, Caregivers $51, LASIK Subdomain $35, LASIK Active $30 — Meta min ~$29.43). 6 stale copied ad sets archived. Old 10/10 build renamed 'EANF | Leads | Oct 2026 (old)'. Dec needs a new campaign/budgets before 12/1.",
           "added": "2026-12-08",
           "expires": "2026-12-01"
+        },
+        {
+          "text": "2026-12-08 (Jason): Back to School creative retired. In 'EANF | Leads | Dec 2026', ad set 'Website RT | Pediatric Page Visitors 180d' (120252716844590542, $33) now runs Myopia Control V3-1 (ad 120252716844940542, creative swapped from Back to School and renamed) + V3-2 (new ad 120252895378100542, copied from the Myopia prospecting ad set). The 'Myopia | Back to School | Image' ad is paused. No Back to School ads on Google. The RT audience is all site visitors 180d (not pediatric-only), so the myopia copy only fits the parents in it. Revisit the audience or creative for Jan.",
+          "added": "2026-12-08",
+          "expires": "2026-12-31"
         }
       ]
     },
