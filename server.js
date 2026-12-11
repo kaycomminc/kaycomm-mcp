@@ -5761,8 +5761,22 @@ async function createVideoCampaignFull(token, customerId, mccId, config) {
     };
 }
 
+// CALL assets: {phone_number, country_code} — country_code is a 2-letter region
+// (US, CA, ...), default US. Returns { asset } or { error }.
+function normalizeCallAsset(a = {}) {
+    const raw = String(a.phone_number ?? "").trim();
+    const digits = raw.replace(/\D/g, "");
+    if (!raw || digits.length < 7 || digits.length > 15 || /[^\d\s()+.\-]/.test(raw)) {
+        return { error: `Invalid phone_number '${raw}' — use digits with optional spaces, dashes, dots, parentheses or a leading +` };
+    }
+    const country = String(a.country_code ?? "US").trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(country)) return { error: `Invalid country_code '${a.country_code}' — use a 2-letter region code like US or CA` };
+    return { asset: { phone_number: raw, country_code: country } };
+}
+
 async function addCampaignExtensions(token, customerId, mccId, campaignResourceName, extensionType, assets) {
-    // extensionType: SITELINK | CALLOUT | STRUCTURED_SNIPPET
+    // extensionType: SITELINK | CALLOUT | STRUCTURED_SNIPPET | CALL
+    // CALL assets: [{phone_number, country_code}]
     // SITELINK assets: [{link_text, description1, description2, url}]
     // CALLOUT assets: [{text}]
     // STRUCTURED_SNIPPET assets: [{header, values:[]}]
@@ -5785,12 +5799,21 @@ async function addCampaignExtensions(token, customerId, mccId, campaignResourceN
             assetCreate.calloutAsset = { calloutText: assets[i].text };
         } else if (extensionType === "STRUCTURED_SNIPPET") {
             assetCreate.structuredSnippetAsset = { header: assets[i].header, values: assets[i].values || [] };
+        } else if (extensionType === "CALL") {
+            const { asset, error } = normalizeCallAsset(assets[i]);
+            if (error) throw new Error(error);
+            // Calls are counted by the account-level call conversion action(s)
+            assetCreate.callAsset = {
+                phoneNumber: asset.phone_number,
+                countryCode: asset.country_code,
+                callConversionReportingState: "USE_ACCOUNT_LEVEL_CALL_CONVERSION_ACTION",
+            };
         }
         mutateOperations.push({ assetOperation: { create: assetCreate } });
     }
 
     // Link assets to campaign
-    const fieldTypeMap = { SITELINK: "SITELINK", CALLOUT: "CALLOUT", STRUCTURED_SNIPPET: "STRUCTURED_SNIPPET" };
+    const fieldTypeMap = { SITELINK: "SITELINK", CALLOUT: "CALLOUT", STRUCTURED_SNIPPET: "STRUCTURED_SNIPPET", CALL: "CALL" };
     for (const tempName of assetTempNames) {
         mutateOperations.push({
             campaignAssetOperation: {
@@ -8337,20 +8360,21 @@ function makeServer() {
         },
         {
             name: "add_ad_extension",
-            description: "Add sitelinks, callouts, or structured snippets to a Google Ads campaign. " +
+            description: "Add sitelinks, callouts, structured snippets, or call extensions (phone numbers) to a Google Ads campaign. " +
                 "Dry run by default — set confirm=true to apply. " +
                 "Sitelinks: link_text, description1, description2, url. " +
                 "Callouts: text (25 char max). " +
-                "Structured snippets: header + values list.",
+                "Structured snippets: header + values list. " +
+                "Call: phone_number + country_code (2-letter, default US); calls count under the account-level call conversion action(s).",
             inputSchema: {
                 type: "object",
                 properties: {
                     account_name:   { type: "string", description: "Client name (partial match ok)" },
                     campaign_name:  { type: "string", description: "Campaign name (partial match ok)" },
-                    extension_type: { type: "string", enum: ["SITELINK","CALLOUT","STRUCTURED_SNIPPET"], description: "Type of extension to add" },
+                    extension_type: { type: "string", enum: ["SITELINK","CALLOUT","STRUCTURED_SNIPPET","CALL"], description: "Type of extension to add" },
                     assets: {
                         type: "array",
-                        description: "Extensions to add. For SITELINK: {link_text, description1, description2, url}. For CALLOUT: {text}. For STRUCTURED_SNIPPET: {header, values:[]}.",
+                        description: "Extensions to add. For SITELINK: {link_text, description1, description2, url}. For CALLOUT: {text}. For STRUCTURED_SNIPPET: {header, values:[]}. For CALL: {phone_number, country_code}.",
                         items: { type: "object" },
                     },
                     confirm: { type: "boolean", description: "Set true to apply. Omit for dry run." },
@@ -12334,8 +12358,11 @@ async function dispatchToolCall(name, args = {}) {
         const assets     = args.assets || [];
         const confirm    = args.confirm === true;
 
+        const callErrors = extType === "CALL" ? assets.map(normalizeCallAsset).filter(r => r.error).map(r => r.error) : [];
         if (!extType || !assets.length) {
             result = { error: "extension_type and at least one asset are required." };
+        } else if (callErrors.length) {
+            result = { error: callErrors.join("; ") };
         } else {
             const { match: match, error: matchErr } = resolveAccount(GOOGLE_ACCOUNTS, search, { confirmed: args.confirm === true });
             if (!match) {
@@ -15632,7 +15659,7 @@ module.exports = {
     matchByName, skippedRow, partitionSkipped, reportingPeriod, selectDetailAccounts, fetchMetaDailyBudgets, metaLifetimeDailyEquivalent,
     fetchMetaMTD, fetchGoogleDailyBudgets, inCampaignScope,
     resolveAccount, buildAccountContext, addDays,
-    collectPolicyViolations, googleAdsError, createGoogleCampaignFull, addKeywordsToAdGroup,
+    collectPolicyViolations, googleAdsError, createGoogleCampaignFull, addCampaignExtensions, normalizeCallAsset, addKeywordsToAdGroup,
     buildCampaignBudgetLines,
     normalizeGeoTargetSpec, buildGeoCriterion, shapeGeoCriteria, geoTargetToSpec, planGeoTargetingChange,
     describeGeoSpec, parseProximityAddress, createPmaxCampaignFull, createVideoCampaignFull,
