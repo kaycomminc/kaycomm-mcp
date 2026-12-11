@@ -71,6 +71,14 @@ For specific channels, videos, sites or apps use `manage_placements`.
 
 ---
 
+## Ad extensions
+
+### `add_ad_extension`
+
+Adds sitelinks, callouts, structured snippets or call extensions to one Google Ads campaign. Dry run unless `confirm: true`.
+
+- `CALL`: `assets: [{ phone_number: "780-975-4022", country_code: "CA" }]`. `country_code` is a 2-letter region (default `US`). Invalid numbers or region codes are rejected before any API call, dry runs included. Calls are counted by the account-level call conversion action(s); `get_call_tracking` confirms coverage afterwards.
+
 ## Shopping / product-level reporting
 
 These tools answer product-level questions on ecommerce accounts, where
