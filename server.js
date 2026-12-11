@@ -896,12 +896,22 @@ async function fetchGoogleMTDbyNC(token, customerId, mccId, monthStart, yesterda
     }
 }
 
+// An ENABLED campaign can still be unable to serve: Google marks it ENDED once
+// its end date passes (the UI shows "Ended", the API still says ENABLED).
+// Treat either signal as ended so budget and list tools don't report it live.
+function isGoogleCampaignEnded(campaign, today = getDateInfo().today) {
+    if (!campaign) return false;
+    if (campaign.servingStatus === "ENDED") return true;
+    const end = campaign.endDateTime || campaign.endDate;
+    return !!(end && String(end).slice(0, 10) < today);
+}
+
 // Sum of enabled campaigns' daily budgets, deduped by budget resource so shared
 // budgets count once. NC split follows the same rule as fetchGoogleMTDbyNC.
 async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null) {
     const rows = await googleSearch(token, customerId, mccId, `
         SELECT campaign.name, campaign.advertising_channel_type, campaign.end_date_time,
-               campaign_budget.resource_name, campaign_budget.amount_micros
+               campaign.serving_status, campaign_budget.resource_name, campaign_budget.amount_micros
         FROM campaign
         WHERE campaign.status = 'ENABLED'`);
     // An ENABLED campaign whose end date has passed can't spend, so its budget
@@ -910,8 +920,7 @@ async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null) 
     const seen = new Set();
     let total = 0, nc = 0, campaigns = 0;
     for (const row of rows) {
-        const end = row.campaign?.endDateTime;
-        if (end && end.slice(0, 10) < today) continue;
+        if (isGoogleCampaignEnded(row.campaign, today)) continue;
         if (!inCampaignScope(row.campaign?.name, prefix)) continue;
         campaigns++;
         const res = row.campaignBudget?.resourceName;
@@ -1270,9 +1279,11 @@ async function fetchGoogleCampaignLines(token, customerId, mccId, monthStart, ye
             SELECT campaign.name, metrics.cost_micros
             FROM campaign WHERE segments.date BETWEEN '${monthStart}' AND '${yesterday}'`),
         googleSearch(token, customerId, mccId, `
-            SELECT campaign.name, campaign.status, campaign_budget.amount_micros
+            SELECT campaign.name, campaign.status, campaign.serving_status, campaign.end_date_time,
+                   campaign_budget.amount_micros
             FROM campaign WHERE campaign.status != 'REMOVED'`),
     ]);
+    const today = getDateInfo().today;
     const spend = {}, daily = {}, status = {};
     for (const r of spendRows) {
         const k = r.campaign.name.toLowerCase();
@@ -1281,7 +1292,8 @@ async function fetchGoogleCampaignLines(token, customerId, mccId, monthStart, ye
     for (const r of campRows) {
         const k = r.campaign.name.toLowerCase();
         status[k] = r.campaign.status;
-        daily[k] = r.campaign.status === "ENABLED" ? parseInt(r.campaignBudget?.amountMicros || 0) / 1_000_000 : 0;
+        const live = r.campaign.status === "ENABLED" && !isGoogleCampaignEnded(r.campaign, today);
+        daily[k] = live ? parseInt(r.campaignBudget?.amountMicros || 0) / 1_000_000 : 0;
     }
     return { spend, daily, status };
 }
@@ -6011,14 +6023,21 @@ async function fetchChangeHistory(token, customerId, mccId, days, resourceType) 
 async function listGoogleCampaignsAll(token, customerId, mccId) {
     const rows = await googleSearch(token, customerId, mccId, `
         SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type,
+               campaign.serving_status, campaign.end_date_time,
                campaign_budget.amount_micros, campaign.resource_name
         FROM campaign
         WHERE campaign.status != 'REMOVED'
         ORDER BY campaign.name`);
+    const today = getDateInfo().today;
     return rows.map(r => ({
         id:            r.campaign.id,
         name:          r.campaign.name,
         status:        r.campaign.status,
+        // status stays the raw API value (name lookups and enable/pause rely on it);
+        // ended flags an ENABLED campaign that can't serve because its end date passed.
+        ...(r.campaign.status === "ENABLED" && isGoogleCampaignEnded(r.campaign, today)
+            ? { ended: true, serving_status: "ENDED", end_date: String(r.campaign.endDateTime || "").slice(0, 10) || null }
+            : {}),
         type:          r.campaign.advertisingChannelType,
         daily_budget:  r.campaignBudget?.amountMicros
                            ? "$" + (parseInt(r.campaignBudget.amountMicros) / 1_000_000).toFixed(2)
@@ -11653,14 +11672,15 @@ async function dispatchToolCall(name, args = {}) {
                     const { token, error: authErr } = await getGoogleAccessToken(cid);
                     if (authErr) { result.google.push({ account: info.name, error: `Auth: ${authErr}` }); continue; }
                     const campaigns = await listGoogleCampaignsFull(token, cid, info.mcc);
-                    const filtered  = activeOnly ? campaigns.filter(c => c.status === "ENABLED") : campaigns;
+                    const filtered  = activeOnly ? campaigns.filter(c => c.status === "ENABLED" && !c.ended) : campaigns;
                     if (filtered.length) {
                         result.google.push({
                             account: info.name,
                             spend_through: getDateInfo().today,
                             campaigns: filtered.map(c => ({
                                 name:         c.name,
-                                status:       c.status,
+                                status:       c.ended ? "ENDED" : c.status,
+                                ...(c.ended ? { end_date: c.end_date } : {}),
                                 type:         c.type,
                                 daily_budget: c.daily_budget || null,
                                 mtd_spend_incl_today: c.mtd_spend_incl_today,
