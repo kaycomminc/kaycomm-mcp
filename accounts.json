@@ -39,7 +39,14 @@
       "mcc": "7631184147",
       "health": {
         "conversion_type": "sale"
-      }
+      },
+      "notes": [
+        {
+          "text": "2026-12-13 (Jason): trimmed $77.25→$71/day for a no-overspend buffer (was at 106.8% of pace). PMax - Exterior $9.75→$6.50, Search - Furniture $6.75→$4.75, Search - Interior $3→$2.50, Search - Cleaning & Maintenance $3→$2.50. Performance Max ($37.50) and Search - Branded ($13.50) protected as the top 7-day ROAS campaigns.",
+          "added": "2026-12-13",
+          "expires": "2026-12-31"
+        }
+      ]
     },
     "2908157845": {
       "name": "Boulevard Carroll",
@@ -63,6 +70,11 @@
         },
         {
           "text": "2026-12-13: Mid-month trim to keep a 5-10% overdelivery buffer (account was overdelivering ~7%). NC $32.50→$29.75 (Instrument GEO NC $23.50→$21.50, Event Prod GEO NC $9→$8.25). Other $96.25→$86.25 (Instrument GEO_1+ $29.50→$26.25, Brand $17→$15.25, Sound $12.75→$11.50, Rehearsal $11→$9.75, Competitor+Geo $10.50→$9.50, Event Prod GEO_1+ $9.25→$8.25, L-ISA $3.50→$3.25, PMax-1 $2.75→$2.50). Total $128.75→$116/day vs ~$124.54 needed.",
+          "added": "2026-12-13",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (second trim, supersedes the earlier 12/13 note): total $116→$106/day because the last 7 days averaged $139.94 (9-15% over budgets). NC $29.75→$27.25 (Instrument GEO NC $19.75, Event Prod GEO NC $7.50). Other $86.25→$78.75 (Instrument GEO_1+ $24, Brand $14, Sound $10.50, Rehearsal $8.75, Competitor+Geo $8.75, Event Prod GEO_1+ $7.50, L-ISA $3, PMax-1 $2.25). Projected landing ~$3,880-3,980. Recheck ~12/16.",
           "added": "2026-12-13",
           "expires": "2026-12-31"
         }
@@ -146,6 +158,11 @@
         {
           "text": "2026-12-01: Dec reset applied: Downtown E&C $9.25, Downtown OO $9.25; DTC/Parker line $34/day (Catering DTC $18.50, Catering Parker $9, PE DTC $3.25, PE Parker $2.25, OO DTC $1); Parker Expansion $42/day (OO Parker $21, Special Occasions $14.75, Happy Hour $6.25). Total $94.50/day. Paused campaigns untouched.",
           "added": "2026-12-01",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (Jason): Parker Expansion line buffer: V9 - Special Occasions Parker $8.50→$4.25/day (line $49.25→$45). Online Ordering Parker protected (top converter). DTC/Parker original and Downtown lines untouched per the 11/2 test note.",
+          "added": "2026-12-13",
           "expires": "2026-12-31"
         }
       ],
@@ -279,6 +296,11 @@
           "text": "Budget split is strict: $1,800 US/Canada Core and $300 Japan Test are separate client budgets. Never shift money between them (don't use Japan underspend to top up US or vice versa). Pace and recommend per line.",
           "added": "2026-10-22",
           "expires": "2027-01-01"
+        },
+        {
+          "text": "2026-12-13 (Jason): US/Canada Core line trimmed $55.75→$50.75/day (was at 108% of pace): Password Reset $11→$8.50, Credentials Risk Report $8→$5.50. Identity Security protected. Japan Test line unchanged at $10.25; no money moved between lines.",
+          "added": "2026-12-13",
+          "expires": "2026-12-31"
         }
       ]
     },
@@ -337,6 +359,11 @@
         {
           "text": "2026-12-01: Dec reset applied for $2,000/mo: Commercial Dumping $73→$43.50, Rental Yards $25→$14.75, Brand $6→$3.75. Total $62/day.",
           "added": "2026-12-01",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (Jason): Rental Yards $15.75→$10/day (spent ~$119 in 7 days with no conversions); total $65.75→$60/day. Commercial Dumping ($46) and Brand ($4) unchanged.",
+          "added": "2026-12-13",
           "expires": "2026-12-31"
         }
       ]
@@ -421,6 +448,11 @@
         {
           "text": "2026-11-29 (Jason): keep V9 daily budgets at $347.75 (CGC $210, Conquest $48.50, Generic $32.50, Industry $32.50, Design-Build $24.25) vs $345.41 needed; don't recommend trimming unless the projection goes over the cap by more than ~$100. Separate open issue: V9 campaigns have 0.34 conversions on ~$2.5K in 7d and edmonton_sp_form_fills has recorded nothing in 30d, so form tracking needs checking.",
           "added": "2026-11-29",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (Jason): V9 daily budgets trimmed $347.75→$309/day: Commercial GC $210→$190, Conquest $48.50→$43, Industry $32.50→$28, Generic $32.50→$28, Design-Build $24.25→$20. Reason: last 7 days averaged ~$374/day (overdelivering ~8%), which projected $141–619 CAD over the hard cap, past the ~$100 trim threshold. At ~8% overdelivery, $309 lands ~$135 under the cap. Supersedes the 11/29 $347.75 instruction.",
+          "added": "2026-12-13",
           "expires": "2026-12-31"
         }
       ],
