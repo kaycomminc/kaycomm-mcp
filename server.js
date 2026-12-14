@@ -23,6 +23,7 @@ const metaBuild = require("./src/meta-campaign-build");
 const metaAdsets = require("./src/meta-adsets");
 const metaForecast = require("./src/meta-forecast");
 const metaPixel = require("./src/meta-pixel");
+const metaAudienceRules = require("./src/meta-audience-rules");
 const metaMedia = require("./src/meta-media");
 const metaBilling = require("./src/meta-billing");
 const requestContext = new AsyncLocalStorage();
@@ -9310,17 +9311,22 @@ function makeServer() {
         },
         {
             name: "create_meta_audience",
-            description: "Create a Meta custom audience (customer file) or lookalike audience. " +
-                "For custom audiences, creates an empty audience ready for user uploads via manage_meta_audience_users. " +
-                "For lookalike audiences, creates from a seed custom audience, campaign conversions, or page fans. " +
-                "Dry run by default — set confirm=true to create.",
+            description: "Create a Meta audience: customer file, lookalike, or rule-based (website, Page/Instagram engagers, video viewers). " +
+                "type=custom: empty customer-file audience for uploads via manage_meta_audience_users. " +
+                "type=lookalike: from a seed custom audience, campaign conversions, or page fans. " +
+                "type=website: pixel_id + optional events (e.g. ['AddToCart'], ['Purchase']; omit for all visitors), retention_days 1-180 (default 30). " +
+                "type=page_engagement: page_id, everyone who engaged with the Facebook Page, retention_days 1-365 (default 365). " +
+                "type=instagram_engagement: instagram_account_id, everyone who engaged with the IG business account, retention_days 1-365 (default 365). " +
+                "type=video: video_ids, or campaign_id for every video in that campaign's ads; video_threshold 3s|thruplay|50_percent|95_percent (default 3s); retention_days 1-365 (default 365). " +
+                "Rule-based audiences are prefilled with past activity (prefill=true). " +
+                "Dry run by default (shows the rule JSON) — set confirm=true to create.",
             inputSchema: {
                 type: "object",
                 properties: {
                     account_name: { type: "string", description: "Meta account name (partial match ok)" },
-                    type: { type: "string", enum: ["custom", "lookalike"], description: "Audience type to create" },
+                    type: { type: "string", enum: ["custom", "lookalike", "website", "page_engagement", "instagram_engagement", "video"], description: "Audience type to create" },
                     name: { type: "string", description: "Audience name" },
-                    description: { type: "string", description: "Audience description (custom only)" },
+                    description: { type: "string", description: "Audience description (custom and rule-based types)" },
                     customer_file_source: {
                         type: "string",
                         enum: ["USER_PROVIDED_ONLY", "PARTNER_PROVIDED_ONLY", "BOTH_USER_AND_PARTNER_PROVIDED"],
@@ -9332,8 +9338,15 @@ function makeServer() {
                     ratio: { type: "number", description: "Lookalike: audience size ratio 0.01-0.20 (e.g. 0.01 = top 1%, 0.05 = top 5%)" },
                     starting_ratio: { type: "number", description: "Lookalike: starting ratio for banded lookalike (must be < ratio)" },
                     lookalike_type: { type: "string", enum: ["similarity", "reach"], description: "Lookalike: 'similarity' (top 1%) or 'reach' (top 5%). Alternative to ratio." },
-                    page_id: { type: "string", description: "Lookalike from page fans: Facebook page ID" },
-                    campaign_id: { type: "string", description: "Lookalike from campaign conversions: campaign ID" },
+                    page_id: { type: "string", description: "Facebook Page ID — lookalike from page fans, or the Page for type=page_engagement" },
+                    campaign_id: { type: "string", description: "Campaign ID — lookalike from campaign conversions, or for type=video: use every video in this campaign's ads" },
+                    pixel_id: { type: "string", description: "Website: Meta pixel ID (must belong to the account)" },
+                    events: { type: "array", items: { type: "string" }, description: "Website: pixel events to match, OR'd (e.g. PageView, ViewContent, AddToCart, Purchase, Lead). Omit for all website visitors." },
+                    instagram_account_id: { type: "string", description: "Instagram engagement: Instagram business account ID" },
+                    video_ids: { type: "array", items: { type: "string" }, description: "Video: Meta video IDs. Alternative to campaign_id (both may be given; IDs are merged)." },
+                    video_threshold: { type: "string", enum: ["3s", "thruplay", "50_percent", "95_percent"], description: "Video: minimum view (default 3s). thruplay = 15s view or completion." },
+                    retention_days: { type: "integer", description: "Rule-based: days people stay in the audience. Website max 180 (default 30); Page/IG/video max 365 (default 365)." },
+                    prefill: { type: "boolean", description: "Rule-based: include past activity (default true)" },
                     confirm: { type: "boolean", description: "Set true to create. Omit for dry-run preview." },
                 },
                 required: ["account_name", "type", "name"],
@@ -14596,8 +14609,46 @@ async function dispatchToolCall(name, args = {}) {
                         const data = await metaPost(`${metaActId(accountId)}/customaudiences`, body);
                         result = { success: true, account: info.name, audience_id: data.id, name: args.name, note: "Lookalike audience takes 1-6 hours to populate." };
                     }
+                } else if (metaAudienceRules.RULE_TYPES.includes(args.type)) {
+                    let ruleArgs = args;
+                    let resolvedVideos;
+                    if (args.type === "video" && args.campaign_id) {
+                        const ads = await metaGetAll(`${args.campaign_id}/ads`, {
+                            fields: "id,creative{video_id,object_story_spec{video_data{video_id}},asset_feed_spec{videos{video_id}}}",
+                            limit: 200,
+                        });
+                        resolvedVideos = metaAudienceRules.videoIdsFromAds(ads);
+                        if (!resolvedVideos.length && !(args.video_ids || []).length) throw new Error(`No videos found in the ads of campaign ${args.campaign_id}`);
+                        ruleArgs = { ...args, video_ids: [...(args.video_ids || []), ...resolvedVideos] };
+                    }
+                    const built = metaAudienceRules.buildAudienceBody(args.type, ruleArgs);
+                    if (!confirm) {
+                        result = {
+                            dry_run: true, message: "DRY RUN — set confirm=true to create", account: info.name,
+                            type: args.type, summary: built.summary, retention_days: built.retention_days,
+                            audience: built.body, rule: built.rule,
+                            ...(resolvedVideos ? { videos_from_campaign: resolvedVideos } : {}),
+                        };
+                    } else {
+                        let data, format = "rule";
+                        try {
+                            data = await metaPost(`${metaActId(accountId)}/customaudiences`, built.body);
+                        } catch (e) {
+                            // Video only: fall back to Meta's documented array rule form.
+                            if (args.type !== "video" || !/rule/i.test(e.message)) throw e;
+                            const ids = built.rule.inclusions.rules[0].event_sources.map(x => x.id);
+                            data = await metaPost(`${metaActId(accountId)}/customaudiences`,
+                                metaAudienceRules.videoLegacyBody(args, ids, built.retention_days));
+                            format = "legacy_video_array";
+                        }
+                        result = {
+                            success: true, account: info.name, audience_id: data.id, name: args.name, type: args.type,
+                            summary: built.summary, rule_format: format,
+                            note: "Rule-based audiences prefill from past activity; size shows in Ads Manager within a few hours.",
+                        };
+                    }
                 } else {
-                    result = { error: "type must be 'custom' or 'lookalike'" };
+                    result = { error: "type must be one of: custom, lookalike, " + metaAudienceRules.RULE_TYPES.join(", ") };
                 }
             } catch (e) { result = { error: e.message }; }
         }
