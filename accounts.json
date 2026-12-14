@@ -169,6 +169,7 @@
       "campaign_budgets": [
         {
           "label": "Downtown Events & Catering",
+          "protected_until": "2026-12-31",
           "campaigns": [
             "V9 - Events & Catering Downtown"
           ],
@@ -177,6 +178,7 @@
         },
         {
           "label": "Downtown Online Ordering",
+          "protected_until": "2026-12-31",
           "campaigns": [
             "V9 - Online Ordering Downtown"
           ],
@@ -185,6 +187,7 @@
         },
         {
           "label": "DTC & Parker (original budget)",
+          "protected_until": "2026-12-31",
           "campaigns": [
             "V9 - Catering DTC",
             "V9 - Catering Parker",

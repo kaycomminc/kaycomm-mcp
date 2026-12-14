@@ -210,6 +210,8 @@ function manageAccounts(args) {
     const confirm  = args.confirm === true;
     const stores   = { google: GOOGLE_ACCOUNTS, meta: META_ACCOUNTS, stackadapt: STACKADAPT_ADVERTISERS, linkedin: LINKEDIN_ACCOUNTS };
 
+    if (args.campaign_budgets?.some(b => b.protected_until != null && !require("./src/mcp/contracts").validDate(b.protected_until)))
+        return { error: "protected_until must be a valid YYYY-MM-DD date." };
     if (args.health && typeof args.health === "object") {
         try { forecastPolicy.policy({ ...HEALTH_DEFAULTS, ...args.health }); }
         catch (error) { return { error: error.message }; }
@@ -1268,6 +1270,7 @@ function buildCampaignBudgetLines(items, data, monthStart, paceDom, dim, toleran
         const spend   = Math.round(keys.reduce((s, k) => s + (data.spend[k] || 0), 0) * 100) / 100;
         const current = keys.reduce((s, k) => s + (data.daily[k] || 0), 0);
         const line = { label: item.label, campaigns: item.campaigns, monthly_budget: item.budget, mtd_spend: spend };
+        if (item.protected_until) line.protected_until = item.protected_until;
         if (missing.length) line.missing_campaigns = missing;
         if (item.start && item.start > monthEnd) return { ...line, status: "NOT_STARTED", start: item.start };
 
@@ -7872,13 +7875,14 @@ function makeServer() {
                                 label:     { type: "string", description: "e.g. 'Downtown Events & Catering'" },
                                 campaigns: { type: "array", items: { type: "string" }, description: "Exact campaign names in this line" },
                                 budget:    { type: "number", description: "Monthly budget in dollars" },
+                                protected_until: { type: "string", description: "Suppress daily change recommendations through this inclusive YYYY-MM-DD date." },
                                 start:     { type: "string", description: "YYYY-MM-DD the line began (prorates that month)" },
                             },
                             required: ["label", "campaigns", "budget"],
                         },
                     },
                     health: {
-                        description: "Health-check threshold overrides for run_health_check, e.g. {cpa_target: 75, conversion_dry_spell_hours: 48, impression_share_floor: 50, frequency_cap: 3.0, pacing_tolerance_pct: 10, overspend_threshold: 100, forecast_watch_pct: 95, forecast_under_pct: 90, overdelivery_pct: 5}. " +
+                        description: "Health-check threshold overrides for run_health_check, e.g. {cpa_target: 75, conversion_dry_spell_hours: 48, impression_share_floor: 50, frequency_cap: 3.0, pacing_tolerance_pct: 10, overspend_threshold: 100, forecast_watch_pct: 95, forecast_under_pct: 90, overdelivery_pct: 5, minimum_daily_change: 2}. " +
                             "Pass false to exclude the account from health checks entirely. Omit to monitor with health_defaults.",
                     },
                     inactive: { description: "Mark the account inactive with a reason string (API calls skipped, shown as skipped in pacing). Pass false to clear it." },

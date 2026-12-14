@@ -98,7 +98,10 @@ function attach(row, info, dates, dim, config, data, now = new Date()) {
             historical: target.projected_month_end ?? target.projected_flight_end,
             lifetime: target.daily_budget?.lifetime_daily_equivalent !== undefined,
         });
-        if (target.missing_campaigns?.length && target.daily_budget) {
+        if (target.protected_until >= today && target.daily_budget) {
+            Object.assign(target.daily_budget, { action: "PROTECTED", recommended_daily_budget: null,
+                recommendation: "PROTECTED — Keep this allocation unchanged through " + target.protected_until + ". Review cap risk separately." });
+        } else if (target.missing_campaigns?.length && target.daily_budget) {
             Object.assign(target.daily_budget, { action: "REVIEW_DATA", recommended_daily_budget: null,
                 recommendation: "REVIEW_DATA — Resolve missing campaign names before changing funding." });
         } else reviseDaily(target, target.forecast, config.pacing_tolerance_pct ?? 5, time);

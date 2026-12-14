@@ -5,14 +5,14 @@ const round = n => Math.round(n * 100) / 100;
 const sum = values => values.reduce((a, b) => a + b, 0);
 const defaults = {
     overspend_threshold: 0, forecast_watch_pct: 95, forecast_under_pct: 90,
-    overdelivery_pct: 5,
+    overdelivery_pct: 5, minimum_daily_change: 2,
 };
 
 function policy(config = {}) {
     const p = { ...defaults };
     for (const key of Object.keys(p)) {
         if (config[key] === undefined) continue;
-        if (!Number.isFinite(config[key]) || config[key] < 0 || (key !== "overspend_threshold" && config[key] > 100))
+        if (!Number.isFinite(config[key]) || config[key] < 0 || (!["overspend_threshold", "minimum_daily_change"].includes(key) && config[key] > 100))
             throw new Error("Invalid forecast setting: " + key);
         p[key] = config[key];
     }
@@ -85,7 +85,7 @@ function forecast({ cap, spend, todaySpend, days, recent, funding, historical, c
         as_of_local: time.local, timezone: time.timezone, today_spend: round(todaySpend), spend_to_date: used,
         remaining_after_today_so_far: round(cap - used), full_days_after_today: full, complete_days_sampled: recent.length,
         future_reserved: reserve, projections, delivery, risk, threshold: p.overspend_threshold,
-        above_threshold: high.length, maximum_forward_overage: max == null ? null : round(max - cap),
+        minimum_daily_change: p.minimum_daily_change, above_threshold: high.length, maximum_forward_overage: max == null ? null : round(max - cap),
         ...(lifetime && { note: "Run rates are illustrative. Review lifetime commitments and end dates separately." }),
     };
 }
@@ -108,6 +108,13 @@ function reviseDaily(row, f, tolerance, time) {
     const baseline = Math.min(d.recommended_daily_budget ?? Infinity, adjusted.recommended_daily_budget);
     const target = Math.floor((baseline * 100 + 1e-8) / f.delivery.adjustment_factor) / 100;
     if (!(target > 0)) return hold("REVIEW_FUNDING", "Insufficient headroom for a daily budget.");
+    const { trailing_3d: short, trailing_7d: week } = f.projections;
+    if (target < d.editable_daily_budget && week?.vs_cap < 0 && short?.vs_cap < 0 && !f.above_threshold)
+        return hold("HOLD", "Both recent delivery rates project below the cap. Avoid a further reduction.");
+    if (round(Math.abs(target - d.editable_daily_budget)) < f.minimum_daily_change)
+        return hold(f.above_threshold ? "REVIEW_DELIVERY" : "HOLD",
+            "Proposed daily change is below the " + f.minimum_daily_change.toFixed(2) + " review minimum." +
+            (f.above_threshold ? " Check projected overage separately." : ""));
     if (target > d.editable_daily_budget && (f.above_threshold || f.risk === "UNDERDELIVERY" || f.delivery.sustained))
         return hold("REVIEW_DELIVERY", "Check actual delivery and constraints before raising funding.");
     if (target === d.editable_daily_budget && f.above_threshold)

@@ -142,3 +142,27 @@ test("sporadic spikes do not warrant a second cut", () => {
     assert.equal(f.delivery.sustained,false);
     assert.equal(f.delivery.adjustment_factor,1);
 });
+
+test("hold underdelivering budgets and skip small adjustments without hiding risk", () => {
+    for (const [cap,spend,todaySpend,funding,rate] of [[3000,1076.25,100.75,98.25,90.2],[765,272.62,18.70,25,22.5],[375,148.83,11.62,12.34,12.87]]) {
+        const input={...example,cap,spend,todaySpend,funding,config:{},recent:Array(7).fill(rate)};
+        const row={daily_budget:buildDailyBudgetRec(funding,cap-spend,19)};
+        const pm=clock(new Date("2026-12-14T01:00:00Z"),"America/New_York");
+        const f=forecast({...input,time:pm});
+        reviseDaily(row,f,5,pm);
+        assert.equal(row.daily_budget.recommended_daily_budget,null);
+        assert.equal(row.daily_budget.action,cap===375?"REVIEW_DELIVERY":"HOLD");
+        if (cap===375) assert.equal(f.risk,"CRITICAL");
+    }
+    assert.throws(()=>policy({minimum_daily_change:-1}));
+});
+
+test("a protected campaign line retains alerts and never suggests an edit during the test", () => {
+    const row={budget:500,mtd_spend:200,campaign_budgets:[{label:"Original",campaigns:["Catering"],
+        protected_until:dates[0],monthly_budget:500,mtd_spend:200,daily_budget:buildDailyBudgetRec(30,300,19)}]};
+    attach(row,{},dates,31,{}, {entries:dates.map(date=>({date,campaign:{name:"Catering"},cost:30}))},
+        new Date("2026-12-13T17:00:00Z"));
+    assert.equal(row.campaign_budgets[0].daily_budget.action,"PROTECTED");
+    assert.equal(row.campaign_budgets[0].daily_budget.recommended_daily_budget,null);
+    assert.ok(findings(row).some(f=>f.data.label==="Original" && f.severity==="critical"));
+});

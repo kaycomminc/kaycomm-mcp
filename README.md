@@ -376,7 +376,12 @@ cushion. Sustained overdelivery divides this amount by the smaller verified
 ratio, rounded down to cents. Positive intervention thresholds suppress
 preventive cuts below the threshold. Review final days manually. A daily spend
 read failure preserves historical results and suppresses actionable recommendations.
-No forecast executes a budget change.
+When both actual run rates finish below the cap and no forward scenario
+breaches the intervention threshold, the tool suppresses further cuts.
+Changes below health.minimum_daily_change (default 2 in account currency
+per day) are held for review. Cap alerts remain visible. Set protected_until
+on an individual campaign_budgets line to hold its recommendations through
+that date. This affects pacing advice only. No forecast executes a budget change.
 
 ## Reporting and review
 
