@@ -329,6 +329,55 @@ Completed days determine expected spend. Future phases remain reserved.
 The phase target expires at `pacing_plan.phase_end`. Invalid plans suppress
 recommendations. Monthly health checks use the same spend curve.
 
+## Forward pacing
+
+The Google and Meta pacing tools, account detail, health checks and morning
+digest use the same forecast for active capped periods. The root spend fields
+still stop at yesterday. Each eligible row and budget line has a separate
+`forecast` with the reporting clock, spend today, spend to date and scenarios.
+
+- `historical` retains the completed-day projection, including stepped plans.
+- `configured` assumes current editable daily funding continues.
+- `trailing_3d` and `trailing_7d` use complete calendar days only, including
+  zero-spend days. A short month-to-date, flight or phase leaves unavailable
+  windows null. The two windows overlap and are scenarios, not independent evidence.
+- `excluding_rest_of_today` adds spend through yesterday, spend today so far
+  and the rate times remaining full days. `projected_end` adds the rate times
+  the fraction of the reporting day left. This uniform hourly estimate does
+  not model ad schedules, delayed reporting or weekday effects. `vs_cap`
+  measures the latter projection against the cap in account currency.
+- A phase projects to its end and adds later allocations once as a reserve.
+  NC and exact campaign lines are evaluated separately. Their parent returns
+  REVIEW_LINES. Uncapped and inactive periods do not receive forward targets.
+  Lifetime funding remains review-only in the forecast. Its run rates are
+  illustrative and no editable funding is inferred from lifetime equivalents.
+
+Per-account `health` overrides follow existing local configuration procedures.
+`overspend_threshold` defaults to zero in account currency. One forward scenario
+above cap plus threshold gives WARNING, two or more give CRITICAL. Reaching
+the actual cap or phase allocation also gives CRITICAL. PCL Google uses 100 CAD.
+Both trailing estimates below `forecast_under_pct` (90) indicate UNDERDELIVERY
+unless higher risk takes precedence. A maximum at or above `forecast_watch_pct`
+(95) gives WATCH. Remaining cases are HEALTHY or INSUFFICIENT_DATA. Lifetime
+funding is marked REVIEW_LIFETIME unless exhausted. Health checks include
+`forecast_risk` for actionable findings.
+
+Google delivery ratios use the seven most recent complete days. The MCP works
+back from deduplicated budget resources and change events. On an edit date it
+uses the peak aggregate budget. Missing history, incompatible changes or shared
+funding across allocations disable extra cuts. Ratios against current settings
+are descriptive only. A sustained signal requires both averages more than
+`overdelivery_pct` (5) above verified funding, at least five of seven days
+above that threshold, and no budget edit today or in the previous three days.
+
+The proposed daily amount uses the lower of the original buffered target
+and remaining funds divided by remaining fractional days with the same 8%
+cushion. Sustained overdelivery divides this amount by the smaller verified
+ratio, rounded down to cents. Positive intervention thresholds suppress
+preventive cuts below the threshold. Review final days manually. A daily spend
+read failure preserves historical results and suppresses actionable recommendations.
+No forecast executes a budget change.
+
 ## Reporting and review
 
 - For `compare_periods` choose `mtd_vs_prior_mtd` for matched completed days.

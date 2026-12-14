@@ -424,6 +424,7 @@
       "cpv_goal": 0.025
     },
     "7561614735": {
+      "health": { "overspend_threshold": 100 },
       "name": "PCL Construction",
       "budget": 15010.8,
       "mcc": "7631184147",

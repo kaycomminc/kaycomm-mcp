@@ -182,7 +182,7 @@ function buildSubject(data) {
 
   for (const a of data.accounts) {
     for (const p of a.platforms) {
-      if (p.missing || p.error) broken++;
+      if (p.missing || p.error || p.status === 'unknown') broken++;
       else if (p.status === 'alert' || p.status === 'warn' || p.exhausted) needsAction++;
     }
   }
@@ -211,6 +211,8 @@ Below is computed pacing data. Every number is already calculated. Report the nu
 
 Reading the data:
 - Spend figures are month to date through ${data.spendThrough || 'yesterday'}, not through today. Today is day ${data.day} of ${data.daysInMonth}.
+- For forecast risk, report configured and trailing 3/7 day projected_end and vs_cap. They include estimated delivery for the rest of today. Historical projections and spend through yesterday exclude today. Never add today's cost twice.
+- Surface CRITICAL, WARNING, UNDERDELIVERY and sustained overdelivery even when historical pace looks fine. Respect HOLD, REVIEW_LIFETIME and REVIEW_LINES. Describe each allocation separately.
 - "variancePercent" is points off pace. Positive means overspending, negative means underspending.
 - "recommendedDaily" is the buffered editable daily total. For a phase, give its end date. If null, quote the recommendation or report unavailable. Never infer a daily change from lifetime funding.
 - "capped": false means the account has no budget set, so it is report only.
@@ -260,6 +262,13 @@ async function writeDigest(data) {
 }
 
 /** Plain text fallback if the model call fails. The digest still ships. */
+function forecastSummary(f) {
+  if (!f) return '';
+  const totals = Object.entries(f.projections).filter(([, x]) => x)
+    .map(([key, x]) => key + ' ' + money(x.projected_end) + ' (' + money(x.vs_cap) + ' vs cap)');
+  return ' [' + f.risk + (f.delivery.sustained ? ', sustained overdelivery' : '') + '] ' + totals.join(', ');
+}
+
 function fallbackDigest(data) {
   const lines = [
     `Pacing digest ${data.date} (fallback, model call failed)`,
@@ -293,13 +302,13 @@ function fallbackDigest(data) {
           : `${p.variancePercent >= 0 ? '+' : ''}${p.variancePercent.toFixed(0)}% vs pace`;
       lines.push(
         `${a.label} ${p.platform}: ${money(p.spend)} of ${money(p.budget)}, ${off}, ` +
-          `${p.recommendation || "recommended daily " + money(p.recommendedDaily)}${flag}`
+          `${p.recommendation || "recommended daily " + money(p.recommendedDaily)}${flag}${forecastSummary(p.forecast)}`
       );
       if (p.breakdown) {
         for (const [k, b] of Object.entries(p.breakdown)) {
           lines.push(
             `  ${k}: ${money(b.spend)} of ${money(b.budget)}, ` +
-              `${b.recommendation || "recommended daily " + money(b.recommendedDaily)}`
+              `${b.recommendation || "recommended daily " + money(b.recommendedDaily)}${forecastSummary(b.forecast)}`
           );
         }
       }

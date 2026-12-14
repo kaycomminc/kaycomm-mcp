@@ -56,9 +56,19 @@ function statusFor(variancePercent, thresholds) {
  * Flatten one get_full_pacing row (monthly or flight) into the digest shape.
  * Every number here comes straight off the row. Nothing is recalculated.
  */
+function forecastStatus(row, thresholds) {
+  const f = row.forecast;
+  const historical = statusFor(varianceFrom(row.pct_expected), thresholds);
+  if (f?.risk === 'CRITICAL' || historical === 'alert') return 'alert';
+  if (f?.delivery?.sustained || ['WARNING', 'UNDERDELIVERY'].includes(f?.risk)) return 'warn';
+  if (f?.risk === 'INSUFFICIENT_DATA') return 'unknown';
+  return historical;
+}
+
 function shapeRow(row, platform, thresholds) {
   if (!row) return { platform, missing: true };
-  if (row.error || row.pacing_error) return { platform, error: row.error || row.pacing_error };
+  const error = row.error || row.pacing_error || row.forecast_error || row.campaign_budgets_error;
+  if (error) return { platform, error };
 
   const isFlight = row.flight_spend != null || row.flight != null;
   const spend = isFlight ? row.flight_spend : row.mtd_spend;
@@ -80,26 +90,24 @@ function shapeRow(row, platform, thresholds) {
 
   const variancePercent = varianceFrom(row.pct_expected);
 
-  // Accounts with an nc_budget (Boulevard Carroll) come back with the total
-  // plus an NC / other split. Carry the split through rather than flattening it.
-  const breakdown = row.breakdown
-    ? Object.fromEntries(
-        Object.entries(row.breakdown).map(([k, b]) => [
-          k,
-          {
-            budget: b.budget,
-            spend: b.spend,
-            pctExpected: b.pct_expected ?? null,
-            variancePercent: varianceFrom(b.pct_expected),
-            remaining: b.remaining ?? null,
-            recommendedDaily: b.daily_budget?.recommended_daily_budget ?? null,
-            currentDaily: b.daily_budget?.editable_daily_budget ?? null,
-            recommendation: b.daily_budget?.recommendation ?? null,
-            status: statusFor(varianceFrom(b.pct_expected), thresholds),
-          },
-        ])
-      )
-    : null;
+  const lines = [
+    ...Object.entries(row.breakdown || {}),
+    ...(row.campaign_budgets || []).map(line => [line.label, line]),
+  ];
+  const breakdown = lines.length ? Object.fromEntries(lines.map(([label, b]) => [label, {
+    budget: b.prorated_budget ?? b.monthly_budget ?? b.budget,
+    spend: b.mtd_spend ?? b.spend,
+    pctExpected: b.pct_expected ?? null,
+    variancePercent: varianceFrom(b.pct_expected),
+    remaining: b.remaining ?? null,
+    recommendedDaily: b.daily_budget?.recommended_daily_budget ?? null,
+    currentDaily: b.daily_budget?.editable_daily_budget ?? null,
+    recommendation: b.daily_budget?.recommendation ?? null,
+    forecast: b.forecast,
+    status: forecastStatus(b, thresholds),
+  }])) : null;
+  const flags = [forecastStatus(row, thresholds), ...Object.values(breakdown || {}).map(b => b.status)];
+  const status = ['alert', 'warn', 'unknown', 'ok'].find(level => flags.includes(level));
 
   return {
     platform,
@@ -122,7 +130,8 @@ function shapeRow(row, platform, thresholds) {
     projected: row.projected_month_end ?? row.projected_flight_end ?? null,
     exhausted: row.remaining != null && row.remaining <= 0,
     mcpStatus: row.status,
-    status: statusFor(variancePercent, thresholds),
+    forecast: row.forecast,
+    status,
   };
 }
 

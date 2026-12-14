@@ -98,7 +98,10 @@ let HEALTH_DEFAULTS = {};
 // instructions every scheduled routine receives via manage_accounts action=context.
 let ROUTINE_RULES = [];
 
+const forecastInputs = require("./src/forecast-inputs");
+const forecastPolicy = require("./src/pacing-forecast");
 const BUILTIN_HEALTH_DEFAULTS = {
+    ...forecastPolicy.defaults,
     pacing_tolerance_pct: 5,
     conversion_dry_spell_hours: 72,
     cpa_tolerance_pct: 25,
@@ -207,6 +210,10 @@ function manageAccounts(args) {
     const confirm  = args.confirm === true;
     const stores   = { google: GOOGLE_ACCOUNTS, meta: META_ACCOUNTS, stackadapt: STACKADAPT_ADVERTISERS, linkedin: LINKEDIN_ACCOUNTS };
 
+    if (args.health && typeof args.health === "object") {
+        try { forecastPolicy.policy({ ...HEALTH_DEFAULTS, ...args.health }); }
+        catch (error) { return { error: error.message }; }
+    }
     if (action === "list") {
         result = {
             accounts_file: ACCOUNTS_FILE,
@@ -863,12 +870,13 @@ async function fetchGoogleMTDbyNC(token, customerId, mccId, monthStart, yesterda
 
 // Sum of enabled campaigns' daily budgets, deduped by budget resource so shared
 // budgets count once. NC split follows the same rule as fetchGoogleMTDbyNC.
-async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null) {
+async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null, state = {}) {
     const rows = await googleSearch(token, customerId, mccId, `
-        SELECT campaign.name, campaign.advertising_channel_type, campaign.end_date_time,
+        SELECT campaign.name, campaign.advertising_channel_type, campaign.start_date_time, campaign.end_date_time,
                campaign_budget.resource_name, campaign_budget.amount_micros
         FROM campaign
         WHERE campaign.status = 'ENABLED'`);
+    state.resources = rows;
     // An ENABLED campaign whose end date has passed can't spend, so its budget
     // must not count toward the daily total.
     const today = getDateInfo().today;
@@ -877,6 +885,7 @@ async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null) 
     for (const row of rows) {
         const end = row.campaign?.endDateTime;
         if (end && end.slice(0, 10) < today) continue;
+        if (row.campaign?.startDateTime?.slice(0, 10) > today) continue;
         if (!inCampaignScope(row.campaign?.name, prefix)) continue;
         campaigns++;
         const res = row.campaignBudget?.resourceName;
@@ -1322,9 +1331,56 @@ function selectDetailAccounts(search) {
     return { selected };
 }
 
+function forecastDates(today) {
+    return Array.from({ length: 8 }, (_, i) => addDays(today, -i));
+}
+
+async function attachForecast(row, info, today, dim, read) {
+    if (!forecastInputs.eligible(row, info, today)) return row;
+    try {
+        const dates = forecastDates(today);
+        const data = await read(dates[7]);
+        if (getDateInfo().today !== today) throw new Error("Reporting day changed. Refresh pacing.");
+        return forecastInputs.attach(row, info, dates, dim, getHealthConfig(info) || {}, data);
+    } catch (error) {
+        row.forecast_error = error.message;
+        for (const { target } of forecastInputs.groups(row)) {
+            delete target.forecast;
+            if (target.daily_budget?.recommended_daily_budget != null) {
+                Object.assign(target.daily_budget, { recommended_daily_budget: null, action: "REVIEW_DATA",
+                    recommendation: "REVIEW_DATA — Refresh intraday spend before adjusting funding." });
+            }
+        }
+        return row;
+    }
+}
+
+async function readGoogleForecast(token, cid, info, start, today, resources) {
+    const query = q => googleSearch(token, cid, info.mcc, q);
+    const [daily, events] = await Promise.all([
+        query(`SELECT segments.date, campaign.name, campaign.advertising_channel_type, metrics.cost_micros
+               FROM campaign WHERE segments.date BETWEEN '${start}' AND '${today}'`),
+        resources?.length ? query(`SELECT change_event.change_date_time, change_event.change_resource_name,
+            change_event.change_resource_type, change_event.resource_change_operation, change_event.changed_fields,
+            change_event.old_resource, change_event.new_resource FROM change_event
+            WHERE change_event.change_date_time BETWEEN '${start} 00:00:00' AND '${today} 23:59:59'
+            AND change_event.change_resource_type IN ('CAMPAIGN_BUDGET', 'CAMPAIGN')
+            ORDER BY change_event.change_date_time DESC LIMIT 10000`).catch(() => null) : null,
+    ]);
+    const scoped = item => inCampaignScope(item.campaign?.name, info.campaign_prefix);
+    if (daily.some(r => !r.campaign?.name)) throw new Error("Daily campaign data missing scope.");
+    const entries = daily.filter(scoped).map(r => ({
+        campaign: r.campaign, date: r.segments?.date, cost: Number(r.metrics?.costMicros) / 1e6,
+    }));
+    return { entries, resources: resources?.filter(scoped), events };
+}
+
 async function buildGoogleRow(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info) {
-    const row = await buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info);
+    const state = {};
+    const row = await buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info, state);
     applySteps(row, info, today, dim, getHealthConfig(info)?.pacing_tolerance_pct ?? PACING_TOLERANCE_PCT);
+    await attachForecast(row, info, today, dim, start =>
+        readGoogleForecast(state.token, cid, info, start, today, state.resources));
     if (info.cpv_goal == null || row.skipped || row.error) return row;
     return attachVideoGoal(row, info, defaultToken, cid, monthStart, yesterday);
 }
@@ -1358,7 +1414,7 @@ async function attachVideoGoal(row, info, defaultToken, cid, monthStart, yesterd
     return row;
 }
 
-async function buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info) {
+async function buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info, state) {
         if (info.inactive) return skippedRow(info);
         let token = defaultToken;
         if (info.refresh_token_env) {
@@ -1367,7 +1423,8 @@ async function buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart
             token = t;
         }
         const { budget, nc_budget } = getEffectiveBudget(info, today);
-        const budgetsPromise = budgetFetchState(() => fetchGoogleDailyBudgets(token, cid, info.mcc, info.campaign_prefix));
+        state.token = token;
+        const budgetsPromise = budgetFetchState(() => fetchGoogleDailyBudgets(token, cid, info.mcc, info.campaign_prefix, state));
 
         if (info.flight_start && info.flight_end) {
             // Flight-based budget: spend over the flight window, paced against flight days
@@ -1449,7 +1506,16 @@ async function buildGoogleRows(defaultToken, pace_dom, dim, today, monthStart, y
 
 async function buildMetaRow(pace_dom, dim, today, monthStart, yesterday, id, info) {
     const row = await buildMetaRowCore(pace_dom, dim, today, monthStart, yesterday, id, info);
-    return applySteps(row, info, today, dim, getHealthConfig(info)?.pacing_tolerance_pct ?? PACING_TOLERANCE_PCT);
+    applySteps(row, info, today, dim, getHealthConfig(info)?.pacing_tolerance_pct ?? PACING_TOLERANCE_PCT);
+    return attachForecast(row, info, today, dim, async start => {
+        const rows = await metaGetAll(id + "/insights", {
+            fields: "campaign_name,spend,date_start", level: "campaign", time_increment: 1, limit: 500,
+            time_range: JSON.stringify({ since: start, until: today }),
+        });
+        if (rows.some(r => !r.campaign_name)) throw new Error("Daily campaign data missing scope.");
+        return { entries: rows.filter(r => inCampaignScope(r.campaign_name, info.campaign_prefix))
+            .map(r => ({ campaign: { name: r.campaign_name }, date: r.date_start, cost: Number(r.spend) })) };
+    });
 }
 
 async function buildMetaRowCore(pace_dom, dim, today, monthStart, yesterday, id, info) {
@@ -7200,7 +7266,7 @@ function makeServer() {
         {
             name: "get_google_pacing",
             description: "Pull Google Ads MTD spend and pacing for all client accounts, including Boulevard Carroll NC/non-NC breakdown. " +
-                "Daily funding recommendations include an 8% cushion. needed_per_day is unbuffered. " +
+                "See forecast for historical, configured, 3d and 7d scenarios including estimated remaining delivery today. Daily targets include an 8% cushion. needed_per_day is unbuffered. " +
                 "Accounts with cpv_goal set (manage_accounts) also get a video block: VIDEO-campaign views, view_rate, cpv (spend / views) vs cpv_goal over the flight/MTD window, with cpv_vs_goal % and AT_OR_BELOW_GOAL/ABOVE_GOAL status.",
             inputSchema: { type: "object", properties: {}, required: [] },
         },
@@ -7213,12 +7279,12 @@ function makeServer() {
         {
             name: "get_full_pacing",
             description: "Pull Google Ads AND Meta (and StackAdapt and LinkedIn) MTD spend and pacing for all accounts in one report. " +
-                "Google and Meta rows include a daily_budget block: use recommended_daily_budget for the buffered editable target. Never apply needed_per_day. REVIEW_LIFETIME means no daily change.",
+                "Check forecast.risk and each allocation separately. Forward estimates include remaining delivery today. Google and Meta rows include a daily_budget block: use recommended_daily_budget for the buffered editable target. Never apply needed_per_day. REVIEW_LIFETIME means no daily change.",
             inputSchema: { type: "object", properties: {}, required: [] },
         },
         {
             name: "get_account_detail",
-            description: "Get MTD spend detail across Google, Meta, StackAdapt, and LinkedIn for a specific client by name.",
+            description: "Get monthly or flight spend for a specific client. Google and Meta include forward projections and intraday risk where capped.",
             inputSchema: {
                 type: "object",
                 properties: {
@@ -7812,7 +7878,7 @@ function makeServer() {
                         },
                     },
                     health: {
-                        description: "Health-check threshold overrides for run_health_check, e.g. {cpa_target: 75, conversion_dry_spell_hours: 48, impression_share_floor: 50, frequency_cap: 3.0, pacing_tolerance_pct: 10}. " +
+                        description: "Health-check threshold overrides for run_health_check, e.g. {cpa_target: 75, conversion_dry_spell_hours: 48, impression_share_floor: 50, frequency_cap: 3.0, pacing_tolerance_pct: 10, overspend_threshold: 100, forecast_watch_pct: 95, forecast_under_pct: 90, overdelivery_pct: 5}. " +
                             "Pass false to exclude the account from health checks entirely. Omit to monitor with health_defaults.",
                     },
                     inactive: { description: "Mark the account inactive with a reason string (API calls skipped, shown as skipped in pacing). Pass false to clear it." },
@@ -8775,7 +8841,7 @@ function makeServer() {
         {
             name: "run_health_check",
             description: "Run automated health checks across all tracked accounts. Returns findings sorted by severity. " +
-                "Daily checks run by default (pacing drift, conversion dry spell, CPA/ROAS breach, spend anomalies, zero-impression campaigns, budget exhaustion). " +
+                "Daily checks run by default (forecast_risk on monthly and flight budgets, pacing drift, conversion dry spell, CPA/ROAS breach, spend anomalies, zero-impression campaigns, budget exhaustion). " +
                 "Pass weekly=true for impression share decay, CTR degradation, Meta frequency creep, and Quality Score watch. " +
                 "Pass structural=true for dormant campaigns, ad disapprovals, and negative keyword conflicts. " +
                 "Thresholds come from each account's health block in accounts.json (edit via manage_accounts), merged over health_defaults; accounts with health=false are skipped.",
@@ -13424,12 +13490,31 @@ async function dispatchToolCall(name, args = {}) {
         const errors = [];
         let accountsChecked = 0;
 
-        const checksRun = ["pacing_drift", "conversion_dry_spell", "cpa_roas_breach", "spend_anomaly", "zero_impressions", "budget_exhaustion", "campaign_delivery"];
+        const pacingChecks = [];
+        const checksRun = ["forecast_risk", "pacing_drift", "conversion_dry_spell", "cpa_roas_breach", "spend_anomaly", "zero_impressions", "budget_exhaustion", "campaign_delivery"];
         if (weekly) checksRun.push("impression_share_decay", "ctr_degradation", "meta_frequency", "quality_score");
         if (structural) checksRun.push("zero_spend_7d", "ad_disapprovals", "negative_keyword_conflicts");
 
         const addFinding = (severity, check, account, platform, message, data) =>
             findings.push({ severity, check, account, platform, message, data });
+
+        // Reuse exactly the same scoped periods, phase budgets and forecasts as get_full_pacing.
+        async function checkPacing(info, platform, read) {
+            try {
+                const row = await read();
+                for (const error of [row.error, row.forecast_error, row.pacing_error, row.daily_budget_error?.error, row.campaign_budgets_error])
+                    if (error) errors.push(info.name + " (" + platform + ") pacing: " + error);
+                for (const f of forecastInputs.findings(row))
+                    addFinding(f.severity, "forecast_risk", info.name, platform, f.message, f.data);
+                if (row.flight || row.projected_month_end == null || row.pct_expected == null) return;
+                const deviation = Math.round((row.pct_expected - 100) * 10) / 10;
+                if (Math.abs(deviation) >= getHealthConfig(info).pacing_tolerance_pct) {
+                    const projected = row.projected_month_end;
+                    addFinding(Math.abs(deviation) > 25 ? "critical" : "warning", "pacing_drift", info.name, platform,
+                        "Historical pace " + deviation + "% vs plan", { projected, budget: row.budget, deviation_pct: deviation });
+                }
+            } catch (error) { errors.push(info.name + " pacing: " + error.message); }
+        }
 
         // Health thresholds live in accounts.json: per-account `health` overrides
         // merged over health_defaults. Every tracked account is checked unless it
@@ -13452,7 +13537,6 @@ async function dispatchToolCall(name, args = {}) {
                 }
                 const hc = getHealthConfig(gAcct);
                 const { budget: monthlyBudget } = getEffectiveBudget(gAcct, today);
-                const isFlight = !!(gAcct.flight_start && gAcct.flight_end);
                 accountsChecked++;
 
                 try {
@@ -13526,29 +13610,8 @@ async function dispatchToolCall(name, args = {}) {
                         }
                     }
 
-                    // ── Check 1: Pacing drift ── (flight accounts pace in get_full_pacing, not
-                    // monthly; skipped on the 1st — no complete days to project from yet)
-                    // MTD spend comes from its own query (same as get_full_pacing): batchRows
-                    // only reaches back 8 days and excludes paused/removed campaigns.
-                    const { spend: mtdSpend, error: mtdErr } = (monthlyBudget > 0 && !isFlight && pace_dom > 0)
-                        ? await fetchGoogleMTD(token, cid, gAcct.mcc, month_start, yesterday, gAcct.campaign_prefix)
-                        : { spend: null, error: null };
-                    if (mtdErr) errors.push(`${gAcct.name} (Google) pacing: ${mtdErr}`);
-                    if (monthlyBudget > 0 && !isFlight && pace_dom > 0 && mtdSpend != null) {
-                        const effectiveBudget = monthlyBudget;
-                        const projected = gAcct.pacing_steps?.length
-                            ? stepPlan(gAcct.pacing_steps, month_start, today.slice(0, 8) + dim, today, effectiveBudget, mtdSpend).projected
-                            : Math.round((mtdSpend / pace_dom) * dim * 100) / 100;
-                        const deviationPct = effectiveBudget > 0 ? Math.round(((projected - effectiveBudget) / effectiveBudget) * 100 * 10) / 10 : 0;
-                        const tolerance = hc.pacing_tolerance_pct;
-                        if (Math.abs(deviationPct) >= tolerance) {
-                            const sev = Math.abs(deviationPct) > 25 ? "critical" : "warning";
-                            const dir = deviationPct > 0 ? "over" : "under";
-                            addFinding(sev, "pacing_drift", gAcct.name, "google",
-                                `Projected $${projected.toLocaleString()} vs $${effectiveBudget.toLocaleString()} budget (${deviationPct > 0 ? "+" : ""}${deviationPct}%)`,
-                                { projected, budget: effectiveBudget, deviation_pct: deviationPct });
-                        }
-                    }
+                    if (monthlyBudget > 0)
+                        pacingChecks.push(() => checkPacing(gAcct, "google", () => buildGoogleRow(token, pace_dom, dim, today, month_start, yesterday, cid, gAcct)));
 
                     // ── Check 2: Conversion dry spell ──
                     if (monthlyBudget > 0 || gAcct.health?.conversion_dry_spell_hours != null) {
@@ -13884,29 +13947,11 @@ async function dispatchToolCall(name, args = {}) {
             for (const [metaId, mAcct] of pickAccounts(META_ACCOUNTS)) {
                 const hc = getHealthConfig(mAcct);
                 const { budget: metaBudget } = getEffectiveBudget(mAcct, today);
-                const isFlight = !!(mAcct.flight_start && mAcct.flight_end);
                 accountsChecked++;
 
                 try {
-                    // Pacing drift (Meta) — flight accounts pace in get_full_pacing, not
-                    // monthly; skipped on the 1st — no complete days to project from yet
-                    if (metaBudget > 0 && !isFlight && pace_dom > 0) {
-                        const { spend, error: spendErr } = await fetchMetaMTD(metaId, month_start, yesterday, mAcct.campaign_prefix);
-                        if (!spendErr && spend != null) {
-                            const budget = metaBudget;
-                            const projected = mAcct.pacing_steps?.length
-                                ? stepPlan(mAcct.pacing_steps, month_start, today.slice(0, 8) + dim, today, budget, spend).projected
-                                : Math.round((spend / pace_dom) * dim * 100) / 100;
-                            const deviationPct = Math.round(((projected - budget) / budget) * 100 * 10) / 10;
-                            const tolerance = hc.pacing_tolerance_pct;
-                            if (Math.abs(deviationPct) >= tolerance) {
-                                const sev = Math.abs(deviationPct) > 25 ? "critical" : "warning";
-                                addFinding(sev, "pacing_drift", mAcct.name, "meta",
-                                    `Projected $${projected.toLocaleString()} vs $${budget.toLocaleString()} budget (${deviationPct > 0 ? "+" : ""}${deviationPct}%)`,
-                                    { projected, budget, deviation_pct: deviationPct });
-                            }
-                        }
-                    }
+                    if (metaBudget > 0)
+                        pacingChecks.push(() => checkPacing(mAcct, "meta", () => buildMetaRow(pace_dom, dim, today, month_start, yesterday, metaId, mAcct)));
 
                     // Spend anomaly (Meta)
                     const start8 = daysAgo(8, yesterday);
@@ -13948,6 +13993,8 @@ async function dispatchToolCall(name, args = {}) {
                 }
             }
         }
+
+        await mapLimit(pacingChecks, 4, check => check());
 
         // Sort findings by severity
         const sevOrder = { critical: 0, warning: 1, info: 2 };
