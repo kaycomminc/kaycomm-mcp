@@ -340,6 +340,10 @@ function metaChecks(name, args) {
   } else if (name === 'create_meta_audience') {
     addMetaCheck(checks, args.seed_audience_id, 'customaudiences', 'Seed audience ID');
     addMetaCheck(checks, args.campaign_id, 'campaigns', 'Campaign ID');
+    // Rule-based website audiences: the pixel must be shared with the account.
+    // Page, Instagram and video IDs are owned by the Page/IG account, not the
+    // ad account, so there is no account edge to check them against.
+    addMetaCheck(checks, args.pixel_id, 'adspixels', 'Pixel ID');
   } else if (name === 'manage_meta_audience_users') {
     addMetaCheck(checks, args.audience_id, 'customaudiences', 'Audience ID');
   } else if (name === 'manage_meta_ad_rules') {
