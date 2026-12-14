@@ -55,6 +55,16 @@
           "text": "2026-11-29: Nov month-end trim to land ≤$4,000 (NC ≤$1,000). NC: Instrument Rentals GEO NC $22→$2.50, Event Production GEO NC $8.50→$1. Other: Instrument GEO_1+ $31→$9.25, Brand $18→$5.50, Sound System $13.50→$4, Rehearsal $11.50→$3.50, Competitor+Geo $11→$3.25, Event Production GEO_1+ $10→$3, L-ISA $3.75→$1.25, PMax-1 $2.75→$1. Scheduled 12/1 run restores Dec budgets: NC ~$29/day, other ~$90/day.",
           "added": "2026-11-29",
           "expires": "2026-12-05"
+        },
+        {
+          "text": "2026-12-01: Dec reset applied: NC $29/day (Instrument GEO NC $21, Event Prod GEO NC $8); other $90/day (Instrument GEO_1+ $27.50, Brand $16, Sound $12, Rehearsal $10.25, Competitor+Geo $9.75, Event Prod GEO_1+ $8.75, L-ISA $3.25, PMax-1 $2.50). Total $119/day ≈ $3,689 of $4,000.",
+          "added": "2026-12-01",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13: Mid-month trim to keep a 5-10% overdelivery buffer (account was overdelivering ~7%). NC $32.50→$29.75 (Instrument GEO NC $23.50→$21.50, Event Prod GEO NC $9→$8.25). Other $96.25→$86.25 (Instrument GEO_1+ $29.50→$26.25, Brand $17→$15.25, Sound $12.75→$11.50, Rehearsal $11→$9.75, Competitor+Geo $10.50→$9.50, Event Prod GEO_1+ $9.25→$8.25, L-ISA $3.50→$3.25, PMax-1 $2.75→$2.50). Total $128.75→$116/day vs ~$124.54 needed.",
+          "added": "2026-12-13",
+          "expires": "2026-12-31"
         }
       ]
     },
@@ -85,6 +95,11 @@
           "text": "2026-11-23 (Liza): $1,000 of Google's Nov budget moved to the Meta BFCM push, so Nov Google = $4,500 (was $5,500). Daily budgets cut 11/23 to $38/day total (Amazon_US $15, Shopping $7, Brand_Other $10, Brand_Onsite $6) to land ≤$4,500. From 12/1 Google reverts to $3,000/mo and Meta gets $2,500/mo — raise Google daily budgets back to ~$95–100/day total on 12/1.",
           "added": "2026-11-23",
           "expires": "2026-12-05"
+        },
+        {
+          "text": "2026-12-01: Dec reset applied for $3,000/mo: Amazon_US $15→$35.50, Shopping $7→$16.50, Brand_US_Other $10→$23.75, Brand_OnsiteStates $6→$14.25. Total $90/day.",
+          "added": "2026-12-01",
+          "expires": "2026-12-31"
         }
       ],
       "budget_schedule": [
@@ -127,6 +142,11 @@
           "text": "2026-11-29: Nov month-end trim so each campaign_budgets line lands under. Downtown E&C $9.25→$3.50, Downtown OO $9.25→$3.50; Catering DTC $20→$11, Catering Parker $9.75→$5, PE DTC $3.50→$2, PE Parker $2.50→$1 (OO DTC left $1.25); OO Parker $23→$10, Special Occasions Parker $16→$7, Happy Hour Parker $6.50→$3. Scheduled 12/1 run restores Dec budgets: Downtown $9.25 each, DTC/Parker line ~$34/day, Parker Expansion ~$42/day.",
           "added": "2026-11-29",
           "expires": "2026-12-05"
+        },
+        {
+          "text": "2026-12-01: Dec reset applied: Downtown E&C $9.25, Downtown OO $9.25; DTC/Parker line $34/day (Catering DTC $18.50, Catering Parker $9, PE DTC $3.25, PE Parker $2.25, OO DTC $1); Parker Expansion $42/day (OO Parker $21, Special Occasions $14.75, Happy Hour $6.25). Total $94.50/day. Paused campaigns untouched.",
+          "added": "2026-12-01",
+          "expires": "2026-12-31"
         }
       ],
       "campaign_budgets": [
@@ -294,6 +314,11 @@
           "text": "2026-10-26: Lead form confirmed working by Jason. Low/zero Google conversions after the 10/20 care-type split were a reach problem (5 campaigns ~7 impr/day, rank-limited at $5 cap, QS 1-3), not a tracking break. Reverted: 5 care-type campaigns PAUSED; 'PHQ - Search' re-enabled at $30/day, Max Clicks $7 cap, Independent Living ad group paused; Brand $8/day. Oct lands ~$740 of $765. From 11/1 drop to ~$24/day total ($765/mo). Revisit care-type split once care-type landing pages are live.",
           "added": "2026-10-26",
           "expires": "2026-11-30"
+        },
+        {
+          "text": "2026-12-01: Dec reset applied for $765/mo: PHQ - Search $17.25→$13, PHQ - Brand $13.50→$10 (proportional). Total $23/day. 5 care-type campaigns still paused.",
+          "added": "2026-12-01",
+          "expires": "2026-12-31"
         }
       ]
     },
@@ -308,12 +333,17 @@
           "text": "2026-11-29: Budgets had been raised outside the MCP to $122.50/day (Dumping $86.50, Yards $30, Brand $6) after the 11/25 trim. Trimmed again to $104/day (Dumping $73, Yards $25, Brand $6); Nov lands ~$1,981 of $2,000. On 12/1, reset to ~$65/day for $2K/mo.",
           "added": "2026-11-29",
           "expires": "2026-12-02"
+        },
+        {
+          "text": "2026-12-01: Dec reset applied for $2,000/mo: Commercial Dumping $73→$43.50, Rental Yards $25→$14.75, Brand $6→$3.75. Total $62/day.",
+          "added": "2026-12-01",
+          "expires": "2026-12-31"
         }
       ]
     },
     "6269893539": {
       "name": "FLHSMV",
-      "budget": 2100,
+      "budget": 1945,
       "mcc": "8621281595",
       "flight_start": "2026-11-08",
       "flight_end": "2026-12-31",
@@ -351,6 +381,16 @@
         {
           "text": "2026-11-29: Jason confirmed the YouTube EN campaign total budget was lowered $1,500→$1,100 in the Ads UI. The $400 YouTube→Meta shift is complete; total net stays $7,500 (YouTube $2,100 + Meta $5,400).",
           "added": "2026-11-29",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (Jason): YouTube 15s campaign total budgets lowered in the Ads UI: EN $1,100→$1,030, ES $600→$515 (6s unchanged at EN $300 / ES $100). YouTube total now $1,945 net (was $2,100); $155 freed, not yet moved to Meta. Through 12/12: 105.5K completed :15 views (EN 63.3K @ $0.0093, ES 42.2K @ $0.0080); new totals project ~136K (~103% of the 132K target, ~113% of the 120K guarantee). Cushion is thin (~4K views): watch CPV in the last 2 weeks.",
+          "added": "2026-12-13",
+          "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-13 (Jason): the $155 freed from YouTube stays unspent and is NOT moved to Meta. Total net media is now $7,345 (YouTube $1,945 + Meta $5,400). Don't recommend reallocating it.",
+          "added": "2026-12-13",
           "expires": "2026-12-31"
         }
       ],
