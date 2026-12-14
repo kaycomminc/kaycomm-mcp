@@ -166,3 +166,27 @@ test("a protected campaign line retains alerts and never suggests an edit during
     assert.equal(row.campaign_budgets[0].daily_budget.recommended_daily_budget,null);
     assert.ok(findings(row).some(f=>f.data.label==="Original" && f.severity==="critical"));
 });
+
+test("a dated trim blocks a repeated discount before change history catches up", () => {
+    const row={budget:3100,mtd_spend:1200,daily_budget:buildDailyBudgetRec(90,1900,19)};
+    const campaign={name:"Example"};
+    const entries=dates.map(date=>({date,campaign,cost:120}));
+    const resources=[{campaign,campaignBudget:{resourceName:"b",amountMicros:90000000}}];
+    attach(row,{notes:[{added:dates[0],text:"Daily budgets trimmed today"}]},dates,31,{}, {entries,resources,events:[]},
+        new Date("2026-12-13T17:00:00Z"));
+    assert.equal(row.forecast.risk,"WATCH");
+    assert.equal(row.forecast.delivery.adjustment_factor,1);
+    assert.equal(row.daily_budget.action,"REVIEW_RECENT_EDIT");
+    assert.equal(row.daily_budget.recommended_daily_budget,null);
+    assert.ok(row.forecast.projections.trailing_3d.vs_cap>0);
+});
+
+test("failed budget reads and flight-only totals cannot produce false critical run-rate alerts", () => {
+    for (const failed of [false,true]) {
+        const row={budget:3100,flight:"December",flight_spend:1200,...(failed?
+            {daily_budget_error:{error:"limit"}}:{daily_budget:buildDailyBudgetRec(0,1900,19)})};
+        const entries=dates.map(date=>({date,campaign:{name:"Example"},cost:140}));
+        attach(row,{},dates,31,{}, {entries},new Date("2026-12-13T17:00:00Z"));
+        assert.equal(row.forecast.risk,failed?"INSUFFICIENT_DATA":"REVIEW_FLIGHT");
+    }
+});

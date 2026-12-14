@@ -92,18 +92,44 @@ function attach(row, info, dates, dim, config, data, now = new Date()) {
         const n = target.start ? dates.slice(1, complete + 1).filter(d => d >= target.start).length : complete;
         const funding = target.daily_budget?.editable_daily_budget;
         const history = funding > 0 && n === 7 ? budgetHistory(data.resources, data.events, dates, select, funding) : null;
+        // Provider change events can arrive after a new budget is already visible.
+        // A recent dated trim note can veto a second discount, never authorize a change.
+        const noted = (info.notes || []).some(note =>
+            dates.slice(0, 3).includes(note.added) && (!note.expires || note.expires >= today) &&
+            /trim|budget.{0,25}(lowered|cut|reduced|changed|updated)|\$[0-9,.]+\s*→\s*\$/i.test(note.text));
+        const pending = noted && !history?.recentEdit;
         target.forecast = forecast({
             cap, spend: target.flight_spend ?? target.mtd_spend ?? target.spend, todaySpend: series[0], days,
-            recent: series.slice(1, n + 1), funding, config, time, history, reserve: plan?.future_reserved,
+            recent: series.slice(1, n + 1), funding, config, time, history: pending ? null : history, reserve: plan?.future_reserved,
             historical: target.projected_month_end ?? target.projected_flight_end,
             lifetime: target.daily_budget?.lifetime_daily_equivalent !== undefined,
         });
+        const f = target.forecast;
+        const changed = noted || history?.recentEdit;
+        if (pending) f.delivery.note = "Recent account note indicates a budget edit. Historical settings unverified.";
+        if (changed && f.projections.configured && f.remaining_after_today_so_far > f.future_reserved) {
+            f.recent_budget_change = true;
+            f.note = "Trailing scenarios include earlier settings. Recheck after three complete days.";
+            if (f.projections.configured.vs_cap <= f.threshold && f.above_threshold)
+                f.risk = "WATCH";
+        }
+        if (row.daily_budget_error && f.remaining_after_today_so_far > f.future_reserved) {
+            f.risk = "INSUFFICIENT_DATA";
+            f.note = "Budget type unavailable. Verify settings before interpreting run rates.";
+        } else if (row.flight && funding === 0 && !f.projections.configured &&
+            !("lifetime_daily_equivalent" in (target.daily_budget || {})) && f.remaining_after_today_so_far > f.future_reserved) {
+            f.risk = "REVIEW_FLIGHT";
+            f.note = "No editable daily funding. Check flight totals before interpreting run rates.";
+        }
         if (target.protected_until >= today && target.daily_budget) {
             Object.assign(target.daily_budget, { action: "PROTECTED", recommended_daily_budget: null,
                 recommendation: "PROTECTED — Keep this allocation unchanged through " + target.protected_until + ". Review cap risk separately." });
         } else if (target.missing_campaigns?.length && target.daily_budget) {
             Object.assign(target.daily_budget, { action: "REVIEW_DATA", recommended_daily_budget: null,
                 recommendation: "REVIEW_DATA — Resolve missing campaign names before changing funding." });
+        } else if (f.recent_budget_change && target.daily_budget && f.full_days_after_today > 0) {
+            Object.assign(target.daily_budget, { action: "REVIEW_RECENT_EDIT", recommended_daily_budget: null,
+                recommendation: "REVIEW_RECENT_EDIT — Check the latest settings before making another change." });
         } else reviseDaily(target, target.forecast, config.pacing_tolerance_pct ?? 5, time);
     }
     if ((row.breakdown || row.campaign_budgets?.length || row.campaign_budgets_error) && row.daily_budget) {

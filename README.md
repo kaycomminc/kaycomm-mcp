@@ -381,7 +381,10 @@ breaches the intervention threshold, the tool suppresses further cuts.
 Changes below health.minimum_daily_change (default 2 in account currency
 per day) are held for review. Cap alerts remain visible. Set protected_until
 on an individual campaign_budgets line to hold its recommendations through
-that date. This affects pacing advice only. No forecast executes a budget change.
+that date. This affects pacing advice only. Recent budget edits pause repeat recommendations. Dated trim notes from today
+or the previous two days provide a fallback when provider history lags.
+Trailing projections remain visible, but become WATCH if current settings are
+within threshold. Exhausted caps take precedence. No forecast executes a budget change.
 
 ## Reporting and review
 
