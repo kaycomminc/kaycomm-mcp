@@ -138,10 +138,11 @@ test("lifetime budgets downgrade the recommendation instead of advising a raise"
     assert.match(r.note, /lifetime/);
 });
 
-test("converted lifetime budgets give a normal recommendation with a note", () => {
+test("converted lifetime-only funding never produces a daily change", () => {
     const r = buildDailyBudgetRec(12, 400, 10, 5, { hasLifetimeBudgets: true, lifetimeConverted: true, lifetimeDaily: 12 });
     assert.equal(r.confidence, undefined);
-    assert.match(r.recommendation, /^RAISE/);
+    assert.match(r.recommendation, /^REVIEW_LIFETIME/);
+    assert.equal(r.recommended_daily_budget, null);
     assert.equal(r.lifetime_daily_equivalent, 12);
     assert.match(r.note, /Ads Manager/);
 });
@@ -158,6 +159,6 @@ test("an exhausted budget stays exhausted even with lifetime budgets", () => {
 });
 
 test("the per-account tolerance still applies alongside the lifetime flag", () => {
-    const r = buildDailyBudgetRec(100, 1000, 10, 15);
+    const r = buildDailyBudgetRec(85, 1000, 10, 15);
     assert.match(r.recommendation, /ON_TRACK/);
 });

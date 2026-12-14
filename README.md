@@ -299,16 +299,50 @@ through `action=context`. Notes are allowed on the GitHub-synced cloud server.
   combined with `add_note` (remove first, then add) but not with `clear_notes`.
 - `clear_notes` removes every note on the account (applied before `add_note`).
 
-## Lifetime budgets and pacing confidence
+## Pacing decisions
 
-`current_daily_budget` sums enabled **daily** budgets, so a Meta campaign on a
-lifetime budget contributes nothing to it and the account reads as underfunded.
-Every RAISE / LOWER recommendation derives from that number, so acting on one
-would double-fund the account.
+Use the server status and account tolerance (default ±5%). Historical delivery
+and future funding are independent. In `daily_budget`, `needed_per_day` is raw
+need. `recommended_daily_budget` is the editable daily total after an 8% cushion,
+rounded down to cents, less estimated lifetime funding. It is an account or line
+total, never an individual campaign instruction. Check current spend before
+acting. Actual delivery can exceed the configured daily amount.
 
-When lifetime budgets are present, `daily_budget` carries `confidence: "reduced"`
-and a `REDUCED_CONFIDENCE` recommendation naming the shortfall without advising a
-change, rather than a confident RAISE beside a note that is easy to read past.
+For compatibility `current_daily_budget` includes converted lifetime equivalents.
+Use `editable_daily_budget` for daily funding. A lifetime-only row returns
+`REVIEW_LIFETIME` and a null target. Unknown mixed commitments return
+`REDUCED_CONFIDENCE`. Exhausted caps take precedence. The digest uses the same target.
+`get_full_pacing.tracked_accounts` distinguishes zero enrollment from failed reads.
+
+For Google or Meta, the local server’s `manage_accounts.pacing_steps` accepts ordered inclusive
+phase allocations. Each budget is a phase total, for example
+
+```json
+[{"from":"2026-12-01","through":"2026-12-10","budget":100},
+ {"from":"2026-12-11","through":"2026-12-31","budget":630}]
+```
+
+Cover one full month or flight and sum to its effective cap. Replace for the
+next period or clear with []. This is separate from cap changes in
+`budget_schedule`. Split accounts and campaign allocations are unsupported.
+Completed days determine expected spend. Future phases remain reserved.
+The phase target expires at `pacing_plan.phase_end`. Invalid plans suppress
+recommendations. Monthly health checks use the same spend curve.
+
+## Reporting and review
+
+- For `compare_periods` choose `mtd_vs_prior_mtd` for matched completed days.
+  Both windows stop at the shorter month. On day one use a rolling window.
+  Unequal windows retain raw values with null change and trend.
+- `get_search_terms` reads all provider pages. Use `totals` for counts and cost.
+  `wasted` shows 25 candidate rows, converting and campaign lists up to 100.
+  Page `all_terms` via `next_offset` with a fixed range and limit (1–500).
+  Each request refreshes the source, so changing data may shift page boundaries.
+- `preview_change_batch` takes 1–25 changes. Supply platform, exact account_id,
+  object_id, level and updates. Google supports campaign daily_budget. Meta
+  supports name, status, ad creative_id and existing budget types. Use dollars.
+  Check row errors and shared budget warnings. The tool has no execution mode.
+  It does not calculate cap exposure, approve writes or change existing write tools.
 
 ## MCP hardening and client compatibility
 

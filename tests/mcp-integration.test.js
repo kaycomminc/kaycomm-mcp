@@ -184,9 +184,13 @@ async function flushHttp() {
   await new Promise(resolve => setImmediate(resolve));
 }
 
-test('registered catalog contains 103 tools with annotations and output schemas', async () => {
+test('registered catalog contains 104 tools with annotations and output schemas', async () => {
   const listed = await listHandler({ method: 'tools/list', params: {} }, {});
-  assert.equal(listed.tools.length, 103);
+  assert.equal(listed.tools.length, 104);
+  const preview = listed.tools.find(t => t.name === 'preview_change_batch');
+  assert.equal(preview.annotations.readOnlyHint, true);
+  assert.equal(preview.annotations.destructiveHint, false);
+  assert.equal(preview.inputSchema.properties.confirm, undefined);
   for (const tool of listed.tools) {
     assert.ok(tool.annotations, `${tool.name} is missing annotations`);
     assert.equal(typeof tool.annotations.readOnlyHint, 'boolean');

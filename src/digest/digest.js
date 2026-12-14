@@ -212,7 +212,7 @@ Below is computed pacing data. Every number is already calculated. Report the nu
 Reading the data:
 - Spend figures are month to date through ${data.spendThrough || 'yesterday'}, not through today. Today is day ${data.day} of ${data.daysInMonth}.
 - "variancePercent" is points off pace. Positive means overspending, negative means underspending.
-- "recommendedDaily" is the per day spend needed to land exactly on budget across the remaining days. "currentDaily" is what the daily budgets add up to now.
+- "recommendedDaily" is the buffered editable daily total. For a phase, give its end date. If null, quote the recommendation or report unavailable. Never infer a daily change from lifetime funding.
 - "capped": false means the account has no budget set, so it is report only.
 - Accounts with a "flight" value run on a fixed flight window, not a calendar month. Their spend is flight to date.
 - Anything under "performance" is a separate pull that DOES include today, so its spend will not match the pacing spend. Do not present them as the same number.
@@ -293,13 +293,13 @@ function fallbackDigest(data) {
           : `${p.variancePercent >= 0 ? '+' : ''}${p.variancePercent.toFixed(0)}% vs pace`;
       lines.push(
         `${a.label} ${p.platform}: ${money(p.spend)} of ${money(p.budget)}, ${off}, ` +
-          `recommended daily ${money(p.recommendedDaily)}${flag}`
+          `${p.recommendation || "recommended daily " + money(p.recommendedDaily)}${flag}`
       );
       if (p.breakdown) {
         for (const [k, b] of Object.entries(p.breakdown)) {
           lines.push(
             `  ${k}: ${money(b.spend)} of ${money(b.budget)}, ` +
-              `recommended daily ${money(b.recommendedDaily)}`
+              `${b.recommendation || "recommended daily " + money(b.recommendedDaily)}`
           );
         }
       }

@@ -103,8 +103,8 @@ test("buildDailyBudgetRec: currentDaily <= 0 reports NO_DAILY_BUDGETS", () => {
     assert.equal(r.needed_per_day, 10);
 });
 
-test("buildDailyBudgetRec: within 10% is ON_TRACK", () => {
-    const r = buildDailyBudgetRec(100, 1050, 10); // needed=105, diff=5%
+test("buildDailyBudgetRec: within tolerance of buffered target is ON_TRACK", () => {
+    const r = buildDailyBudgetRec(97, 1050, 10); // buffered target=96.60
     assert.match(r.recommendation, /^ON_TRACK/);
 });
 

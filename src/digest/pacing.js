@@ -58,7 +58,7 @@ function statusFor(variancePercent, thresholds) {
  */
 function shapeRow(row, platform, thresholds) {
   if (!row) return { platform, missing: true };
-  if (row.error) return { platform, error: row.error };
+  if (row.error || row.pacing_error) return { platform, error: row.error || row.pacing_error };
 
   const isFlight = row.flight_spend != null || row.flight != null;
   const spend = isFlight ? row.flight_spend : row.mtd_spend;
@@ -92,8 +92,8 @@ function shapeRow(row, platform, thresholds) {
             pctExpected: b.pct_expected ?? null,
             variancePercent: varianceFrom(b.pct_expected),
             remaining: b.remaining ?? null,
-            recommendedDaily: b.daily_budget?.needed_per_day ?? null,
-            currentDaily: b.daily_budget?.current_daily_budget ?? null,
+            recommendedDaily: b.daily_budget?.recommended_daily_budget ?? null,
+            currentDaily: b.daily_budget?.editable_daily_budget ?? null,
             recommendation: b.daily_budget?.recommendation ?? null,
             status: statusFor(varianceFrom(b.pct_expected), thresholds),
           },
@@ -114,8 +114,9 @@ function shapeRow(row, platform, thresholds) {
     variancePercent,
     remaining: row.remaining ?? null,
     daysRemaining: row.days_remaining ?? daily?.days_remaining ?? null,
-    recommendedDaily: daily?.needed_per_day ?? null,
-    currentDaily: daily?.current_daily_budget ?? null,
+    phase: row.pacing_plan ?? null,
+    recommendedDaily: daily?.recommended_daily_budget ?? null,
+    currentDaily: daily?.editable_daily_budget ?? null,
     recommendation: daily?.recommendation ?? null,
     dailyBudgetNote: daily?.note ?? null,
     projected: row.projected_month_end ?? row.projected_flight_end ?? null,

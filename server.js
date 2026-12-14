@@ -119,7 +119,7 @@ const BUILTIN_HEALTH_DEFAULTS = {
 // add/update field lists and getEffectiveBudget's budget_schedule).
 const KNOWN_ACCOUNT_KEYS = new Set([
     "name", "budget", "mcc", "nc_budget", "ga4", "health", "refresh_token_env",
-    "flight_start", "flight_end", "budget_schedule", "campaign_budgets",
+    "flight_start", "flight_end", "budget_schedule", "pacing_steps", "campaign_budgets",
     "page_id", "instagram_account_id", "inactive", "notes", "cpv_goal", "campaign_prefix",
 ]);
 
@@ -248,6 +248,22 @@ function manageAccounts(args) {
         const store = stores[platform];
         const id    = platform === "meta" && !args.id.startsWith("act_") ? `act_${args.id}` : args.id;
 
+        if ((action === "add" || action === "update") && args.pacing_steps?.length) {
+            const proposed = { ...store[id], ...args };
+            if (!["google", "meta"].includes(platform) || proposed.nc_budget || proposed.campaign_budgets?.length)
+                return { error: "Pacing steps require a Google or Meta account without separate allocation lines." };
+            const first = args.pacing_steps[0].from;
+            const month = first.slice(0, 7);
+            const last = new Date(Date.parse(month + "-01T00:00:00Z"));
+            if (!Number.isFinite(last.getTime())) return { error: "Invalid pacing month." };
+            last.setUTCMonth(last.getUTCMonth() + 1, 0);
+            if (!!proposed.flight_start !== !!proposed.flight_end) return { error: "Provide both flight dates." };
+            try {
+                stepPlan(args.pacing_steps, proposed.flight_start || month + "-01",
+                    proposed.flight_end || last.toISOString().slice(0, 10), first, getEffectiveBudget(proposed, first).budget, 0);
+            } catch (error) { return { error: error.message }; }
+        }
+
         if (action === "add") {
             if (store[id]) {
                 result = { error: `${id} already exists (${store[id].name}). Use action=update to modify it.` };
@@ -256,7 +272,7 @@ function manageAccounts(args) {
             } else {
                 const entry = { name: args.name, budget: args.budget };
                 if (platform === "google") entry.mcc = args.mcc || id;
-                for (const f of ["ga4", "nc_budget", "flight_start", "flight_end", "budget_schedule", "campaign_budgets", "health", "page_id", "cpv_goal", "campaign_prefix"]) {
+                for (const f of ["ga4", "nc_budget", "flight_start", "flight_end", "budget_schedule", "pacing_steps", "campaign_budgets", "health", "page_id", "cpv_goal", "campaign_prefix"]) {
                     if (args[f] != null) entry[f] = args[f];
                 }
                 if (!confirm) {
@@ -273,7 +289,7 @@ function manageAccounts(args) {
                 result = { error: `${id} not found in ${platform} accounts.`, available: Object.entries(store).map(([k, a]) => `${k} (${a.name})`) };
             } else {
                 const changes = {};
-                for (const f of ["name", "budget", "mcc", "ga4", "nc_budget", "flight_start", "flight_end", "budget_schedule", "campaign_budgets", "health", "page_id", "cpv_goal", "campaign_prefix"]) {
+                for (const f of ["name", "budget", "mcc", "ga4", "nc_budget", "flight_start", "flight_end", "budget_schedule", "pacing_steps", "campaign_budgets", "health", "page_id", "cpv_goal", "campaign_prefix"]) {
                     if (args[f] != null) changes[f] = args[f];
                 }
                 if (args.inactive != null) changes.inactive = args.inactive || null;
@@ -573,10 +589,7 @@ function getEffectiveBudget(info, today) {
     return { budget, nc_budget: ncBudget, effective_from: effective };
 }
 
-// Pacing tolerance: how far pct_expected can drift from 100% before we call it
-// over/under pacing. Kept tight (±5%). Daily-budget recommendations still
-// target 100% of budget (not a discounted ceiling) — the tolerance only
-// governs when we flag drift and when we call a daily budget ON_TRACK.
+const { buildDailyBudgetRec, applySteps, stepPlan } = require("./src/pacing-plan");
 const PACING_TOLERANCE_PCT = 5;
 
 function getPacingLabel(spent, budget, dom, dim, tolerancePct = PACING_TOLERANCE_PCT) {
@@ -623,55 +636,6 @@ function getFlightPacing(spent, budget, flightStart, flightEnd, yesterday, toler
         needed_per_day: daysLeft > 0 ? Math.round((remaining / daysLeft) * 100) / 100 : null,
         projected_flight_end: Math.round((spent / elapsedDays) * totalDays * 100) / 100,
     };
-}
-
-// Compare current campaign daily budgets against the per-day spend needed to
-// land exactly on budget. daysRemaining includes today (spend is through yesterday).
-// `hasLifetimeBudgets` matters more than it looks. current_daily_budget sums
-// enabled DAILY budgets, so a campaign on a lifetime budget contributes nothing
-// to it and the account reads as underfunded. Every RAISE/LOWER recommendation
-// derives from that undercount, so acting on one would double-fund the account.
-// Say so in the recommendation itself rather than in a note beside it, which is
-// easy to read past. When fetchMetaDailyBudgets could convert every lifetime
-// budget to a daily equivalent (`lifetimeConverted`), currentDaily already
-// includes it and the normal recommendation applies, with a note.
-function buildDailyBudgetRec(currentDaily, remaining, daysRemaining, tolerancePct = PACING_TOLERANCE_PCT, { hasLifetimeBudgets = false, lifetimeConverted = false, lifetimeDaily = 0 } = {}) {
-    if (currentDaily == null || daysRemaining == null || daysRemaining <= 0) return null;
-    const needed = Math.round((remaining / daysRemaining) * 100) / 100;
-    const out = {
-        current_daily_budget: Math.round(currentDaily * 100) / 100,
-        needed_per_day: needed,
-        days_remaining: daysRemaining,
-    };
-    if (hasLifetimeBudgets && lifetimeConverted) {
-        // current_daily_budget already includes the lifetime budgets' daily
-        // equivalent, so the RAISE/LOWER below is sound. Say where that part
-        // has to be changed: update_budget only edits daily budgets.
-        out.lifetime_daily_equivalent = Math.round(lifetimeDaily * 100) / 100;
-        out.note = `Includes ~$${lifetimeDaily.toFixed(2)}/day from lifetime budgets (remaining lifetime budget ÷ days left in its schedule). Change lifetime budgets in Ads Manager; update_budget only edits daily budgets.`;
-    } else if (hasLifetimeBudgets) {
-        out.confidence = "reduced";
-        out.note = "Some budgets are lifetime, not daily — current_daily_budget undercounts them.";
-        out.recommendation = remaining <= 0
-            ? "BUDGET_EXHAUSTED — monthly budget already spent; pause campaigns or raise the budget."
-            : `REDUCED_CONFIDENCE — needs ~$${needed.toFixed(2)}/day over ${daysRemaining} day(s), but lifetime budgets are excluded from current_daily_budget. Check the lifetime campaigns in Ads Manager before changing anything.`;
-        return out;
-    }
-    if (remaining <= 0) {
-        out.recommendation = "BUDGET_EXHAUSTED — monthly budget already spent; pause campaigns or raise the budget.";
-    } else if (currentDaily <= 0) {
-        out.recommendation = `NO_DAILY_BUDGETS — no enabled daily budgets found; set ~$${needed.toFixed(2)}/day to spend the remaining $${remaining.toFixed(2)}.`;
-    } else {
-        const diffPct = ((needed - currentDaily) / currentDaily) * 100;
-        if (Math.abs(diffPct) <= tolerancePct) {
-            out.recommendation = `ON_TRACK — current daily budgets land within ±${tolerancePct}% of budget.`;
-        } else if (diffPct > 0) {
-            out.recommendation = `RAISE daily budgets $${currentDaily.toFixed(2)} → ~$${needed.toFixed(2)}/day (+${Math.round(diffPct)}%) to hit budget.`;
-        } else {
-            out.recommendation = `LOWER daily budgets $${currentDaily.toFixed(2)} → ~$${needed.toFixed(2)}/day (${Math.round(diffPct)}%) to avoid overspend.`;
-        }
-    }
-    return out;
 }
 
 function getDateInfo() {
@@ -989,16 +953,16 @@ async function fetchMetaDailyBudgets(accountId, prefix = null) {
     for (const c of camps) {
         if (outOfScope.has(c.id)) continue;
         if (c.effective_status !== "ACTIVE" || metaEnded(c.stop_time)) continue;
-        if (c.daily_budget)    { daily += parseInt(c.daily_budget) / 100; campHasBudget.add(c.id); }
-        if (c.lifetime_budget) { lifetime.push({ id: c.id, budget: c.lifetime_budget, end: c.stop_time }); campHasBudget.add(c.id); }
+        if (Number(c.daily_budget) > 0)    { daily += parseInt(c.daily_budget) / 100; campHasBudget.add(c.id); }
+        if (Number(c.lifetime_budget) > 0) { lifetime.push({ id: c.id, budget: c.lifetime_budget, end: c.stop_time }); campHasBudget.add(c.id); }
     }
     for (const s of adsets) {
         if (s.effective_status !== "ACTIVE" || metaEnded(s.end_time)) continue;
         if (campHasBudget.has(s.campaign_id) || outOfScope.has(s.campaign_id)) continue;
         // With a prefix, an ad set whose campaign wasn't returned can't be scoped — skip it.
         if (prefix && !camps.some(c => c.id === s.campaign_id)) continue;
-        if (s.daily_budget)    daily += parseInt(s.daily_budget) / 100;
-        if (s.lifetime_budget) lifetime.push({ id: s.id, budget: s.lifetime_budget, end: s.end_time });
+        if (Number(s.daily_budget) > 0)    daily += parseInt(s.daily_budget) / 100;
+        if (Number(s.lifetime_budget) > 0) lifetime.push({ id: s.id, budget: s.lifetime_budget, end: s.end_time });
     }
     // Lifetime spend is a separate, best-effort read: only for the few lifetime
     // items, and a failure falls back to the reduced-confidence flag instead of
@@ -1011,7 +975,7 @@ async function fetchMetaDailyBudgets(accountId, prefix = null) {
         } catch (_) { return null; }
     }));
     const hasLifetime = lifetime.length > 0;
-    const converted = hasLifetime && equivalents.every(eq => eq != null);
+    const converted = hasLifetime && equivalents.every(Number.isFinite);
     const lifetimeDaily = converted ? equivalents.reduce((sum, eq) => sum + eq, 0) : 0;
     // Only return a recommendation input after both complete paginated reads
     // succeeded. Callers catch a rejected fetch and omit daily_budget, so a
@@ -1360,6 +1324,7 @@ function selectDetailAccounts(search) {
 
 async function buildGoogleRow(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info) {
     const row = await buildGoogleRowCore(defaultToken, pace_dom, dim, today, monthStart, yesterday, cid, info);
+    applySteps(row, info, today, dim, getHealthConfig(info)?.pacing_tolerance_pct ?? PACING_TOLERANCE_PCT);
     if (info.cpv_goal == null || row.skipped || row.error) return row;
     return attachVideoGoal(row, info, defaultToken, cid, monthStart, yesterday);
 }
@@ -1483,6 +1448,11 @@ async function buildGoogleRows(defaultToken, pace_dom, dim, today, monthStart, y
 }
 
 async function buildMetaRow(pace_dom, dim, today, monthStart, yesterday, id, info) {
+    const row = await buildMetaRowCore(pace_dom, dim, today, monthStart, yesterday, id, info);
+    return applySteps(row, info, today, dim, getHealthConfig(info)?.pacing_tolerance_pct ?? PACING_TOLERANCE_PCT);
+}
+
+async function buildMetaRowCore(pace_dom, dim, today, monthStart, yesterday, id, info) {
         if (info.inactive) return skippedRow(info);
         const { budget } = getEffectiveBudget(info, today);
         const budgetsPromise = budgetFetchState(() => fetchMetaDailyBudgets(id, info.campaign_prefix));
@@ -1501,7 +1471,7 @@ async function buildMetaRow(pace_dom, dim, today, monthStart, yesterday, id, inf
             const { budgets, budgetError } = budgetState;
             if (budgetError) row.daily_budget_error = budgetError;
             else if (budgets?.complete && pacing.days_remaining > 0) {
-                row.daily_budget = buildDailyBudgetRec(budgets.total, pacing.remaining, pacing.days_remaining, tolerance, { hasLifetimeBudgets: budgets.has_lifetime_budgets, lifetimeConverted: budgets.lifetime_converted, lifetimeDaily: budgets.lifetime_daily_equivalent });
+                row.daily_budget = buildDailyBudgetRec(budgets.total, pacing.remaining, pacing.days_remaining, tolerance, { editableDaily: budgets.daily_total, hasLifetimeBudgets: budgets.has_lifetime_budgets, lifetimeConverted: budgets.lifetime_converted, lifetimeDaily: budgets.lifetime_daily_equivalent });
             }
             return row;
         }
@@ -1518,7 +1488,7 @@ async function buildMetaRow(pace_dom, dim, today, monthStart, yesterday, id, inf
         const { budgets, budgetError } = budgetState;
         if (budgetError) row.daily_budget_error = budgetError;
         else if (budgets?.complete && budget) {
-            row.daily_budget = buildDailyBudgetRec(budgets.total, budget - spend, dim - pace_dom, tolerance, { hasLifetimeBudgets: budgets.has_lifetime_budgets, lifetimeConverted: budgets.lifetime_converted, lifetimeDaily: budgets.lifetime_daily_equivalent });
+            row.daily_budget = buildDailyBudgetRec(budgets.total, budget - spend, dim - pace_dom, tolerance, { editableDaily: budgets.daily_total, hasLifetimeBudgets: budgets.has_lifetime_budgets, lifetimeConverted: budgets.lifetime_converted, lifetimeDaily: budgets.lifetime_daily_equivalent });
         }
         return row;
 }
@@ -3201,12 +3171,20 @@ function resolveGaqlDateClause(dateRange, startDate, endDate) {
 }
 
 // ── Period comparison helpers ─────────────────────────────────────────────────
-function getCompareDateRanges(comparison) {
-    const { today, month_start } = getDateInfo();
+function getCompareDateRanges(comparison, today = getDateInfo().today) {
+    const month_start = today.slice(0, 8) + "01";
     const [y, m, d] = today.split("-").map(Number);
     const fmt = dt => dt.toISOString().split("T")[0];
     const shift = n => fmt(new Date(Date.UTC(y, m - 1, d + n)));
 
+    if (comparison === "mtd_vs_prior_mtd") {
+        const count = Math.min(d - 1, new Date(Date.UTC(y, m - 1, 0)).getUTCDate());
+        if (!count) throw new Error("No complete days this month. Use last_7_days_vs_prior_7_days.");
+        return {
+            p1: { start: month_start, end: shift(count - d), label: "This month, first " + count + " days" },
+            p2: { start: fmt(new Date(Date.UTC(y, m - 2, 1))), end: fmt(new Date(Date.UTC(y, m - 2, count))), label: "Prior month, first " + count + " days" },
+        };
+    }
     if (comparison === "this_month_vs_last_month") {
         return {
             p1: { start: month_start,                     end: shift(-1),                        label: "This Month MTD" },
@@ -3313,15 +3291,19 @@ async function fetchSearchTerms(token, customerId, mccId, dateRange, startDate, 
         ORDER BY metrics.cost_micros DESC`);
 
     const termRows = await googleSearch(token, customerId, mccId, `
-        SELECT search_term_view.search_term, search_term_view.status,
-               campaign.name, metrics.cost_micros, metrics.clicks,
+        SELECT search_term_view.search_term, search_term_view.status, search_term_view.resource_name,
+               campaign.name, ad_group.name, metrics.cost_micros, metrics.clicks,
                metrics.impressions, metrics.conversions, metrics.ctr, metrics.average_cpc
         FROM search_term_view
         WHERE segments.date ${dateClause} AND metrics.impressions > 0
-        ORDER BY metrics.cost_micros DESC LIMIT 500`);
+        ORDER BY metrics.cost_micros DESC`);
 
+    // Stabilize page boundaries for ties when the provider returns the same data.
+    termRows.sort((a, b) => Number(b.metrics.costMicros) - Number(a.metrics.costMicros) ||
+        String(a.searchTermView.resourceName).localeCompare(String(b.searchTermView.resourceName)));
     const terms = termRows.map(row => ({
         term:        row.searchTermView.searchTerm,
+        ad_group:    row.adGroup?.name,
         status:      row.searchTermView.status || "",
         campaign:    row.campaign.name,
         cost:        parseInt(row.metrics.costMicros || 0) / 1_000_000,
@@ -3342,15 +3324,26 @@ async function fetchSearchTerms(token, customerId, mccId, dateRange, startDate, 
         convs:    parseFloat(row.metrics.conversions || 0),
     }));
 
+    return { terms, campaigns };
+}
+
+function searchTermPage({ terms, campaigns }, { limit = 100, offset = 0, summary_only = false }) {
+    const candidates = terms.filter(t => t.cost > 3 && t.convs === 0);
+    const converting = terms.filter(t => t.convs > 0);
+    const page = summary_only ? [] : terms.slice(offset, offset + limit);
+    const totals = rows => ({ count: rows.length, cost: Math.round(rows.reduce((sum, t) => sum + t.cost, 0) * 100) / 100 });
+    const warnings = [];
+    if (summary_only || page.length < terms.length) warnings.push("Detail is a sample or omitted. Totals include all provider-returned rows.");
+    if (candidates.length > 25) warnings.push("wasted shows 25 of " + candidates.length + " review candidates.");
+    if (converting.length > 100 || campaigns.length > 100) warnings.push("Converting and campaign lists show at most 100 rows each.");
     return {
-        total_terms: terms.length,
-        source_row_limit: 500,
-        possibly_truncated: terms.length >= 500,
-        review_note: "The legacy wasted list means cost > $3 with zero recorded conversions, not proven waste or approved negatives. Review brand intent, sample size, and conversion lag before excluding a term.",
-        campaigns,
-        wasted:    terms.filter(t => t.cost > 3 && t.convs === 0).slice(0, 25),
-        converting: terms.filter(t => t.convs > 0),
-        all_terms:  terms,
+        total_terms: terms.length, source_row_limit: null, possibly_truncated: warnings.length > 0,
+        totals: { reported: totals(terms), displayed: totals(page), candidates: totals(candidates), converting: totals(converting) },
+        offset, next_offset: !summary_only && offset + limit < terms.length ? offset + limit : null,
+        warnings, review_note: "Rows over $3 with zero recorded conversions require intent and lag review before exclusion. Provider-hidden queries are unavailable.",
+        campaigns: campaigns.slice(0, 100), campaign_rows: campaigns.length,
+        wasted: candidates.slice(0, 25), converting: converting.slice(0, 100),
+        ...(!summary_only && { all_terms: page }),
     };
 }
 
@@ -6012,7 +6005,7 @@ async function fetchChangeHistory(token, customerId, mccId, days, resourceType) 
 async function listGoogleCampaignsAll(token, customerId, mccId) {
     const rows = await googleSearch(token, customerId, mccId, `
         SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type,
-               campaign_budget.amount_micros, campaign.resource_name
+               campaign_budget.amount_micros, campaign_budget.resource_name, campaign.resource_name
         FROM campaign
         WHERE campaign.status != 'REMOVED'
         ORDER BY campaign.name`);
@@ -6025,6 +6018,7 @@ async function listGoogleCampaignsAll(token, customerId, mccId) {
                            ? "$" + (parseInt(r.campaignBudget.amountMicros) / 1_000_000).toFixed(2)
                            : null,
         resource_name: r.campaign.resourceName,
+        budget_resource: r.campaignBudget?.resourceName,
     }));
 }
 
@@ -7202,23 +7196,24 @@ function makeServer() {
 
     const listedTools = {
     tools: [
+        require("./src/change-review").tool,
         {
             name: "get_google_pacing",
             description: "Pull Google Ads MTD spend and pacing for all client accounts, including Boulevard Carroll NC/non-NC breakdown. " +
-                "Each account includes a daily_budget block comparing current enabled daily budgets to the per-day spend needed to land on budget, with a RAISE/LOWER/ON_TRACK recommendation. " +
+                "Daily funding recommendations include an 8% cushion. needed_per_day is unbuffered. " +
                 "Accounts with cpv_goal set (manage_accounts) also get a video block: VIDEO-campaign views, view_rate, cpv (spend / views) vs cpv_goal over the flight/MTD window, with cpv_vs_goal % and AT_OR_BELOW_GOAL/ABOVE_GOAL status.",
             inputSchema: { type: "object", properties: {}, required: [] },
         },
         {
             name: "get_meta_pacing",
             description: "Pull Meta Ads MTD spend and pacing for all client accounts. " +
-                "Each account includes a daily_budget block comparing current active daily budgets (CBO + ABO) to the per-day spend needed to land on budget, with a RAISE/LOWER/ON_TRACK recommendation.",
+                "Daily targets include an 8% cushion. REVIEW_LIFETIME means no daily change.",
             inputSchema: { type: "object", properties: {}, required: [] },
         },
         {
             name: "get_full_pacing",
             description: "Pull Google Ads AND Meta (and StackAdapt and LinkedIn) MTD spend and pacing for all accounts in one report. " +
-                "Google and Meta rows include a daily_budget block: current daily budgets vs needed per day, with a RAISE/LOWER/ON_TRACK recommendation.",
+                "Google and Meta rows include a daily_budget block: use recommended_daily_budget for the buffered editable target. Never apply needed_per_day. REVIEW_LIFETIME means no daily change.",
             inputSchema: { type: "object", properties: {}, required: [] },
         },
         {
@@ -7235,7 +7230,7 @@ function makeServer() {
         {
             name: "get_search_terms",
             description: "Analyze Google Ads search term performance for an account — wasted spend, converting terms, campaign breakdown. Use to find negative keyword opportunities. " +
-                "Set summary_only=true (or a low limit) to keep the response small when you just need wasted/converting terms.",
+                "Use totals for all reported rows. wasted and converting are samples. Page all_terms with next_offset or use summary_only for aggregates.",
             inputSchema: {
                 type: "object",
                 properties: {
@@ -7247,7 +7242,8 @@ function makeServer() {
                     },
                     start_date:   { type: "string", description: "Start date YYYY-MM-DD (only with CUSTOM)" },
                     end_date:     { type: "string", description: "End date YYYY-MM-DD (only with CUSTOM)" },
-                    limit:        { type: "number", description: "Max terms in all_terms, by spend (default: 100)" },
+                    limit:        { type: "integer", minimum: 1, maximum: 500, description: "Page size for all_terms by spend (default 100). Totals include all reported rows." },
+                    offset:       { type: "integer", minimum: 0, description: "Use next_offset from the previous page with the same filters." },
                     summary_only: { type: "boolean", description: "Omit all_terms entirely — return only wasted, converting, and campaign totals (default: false)" },
                 },
                 required: ["account_name"],
@@ -7362,15 +7358,15 @@ function makeServer() {
         },
         {
             name: "compare_periods",
-            description: "Compare performance metrics across two time periods for an account — this month vs last, last 7 vs prior 7, last 30 vs prior 30, or year-over-year (YTD this year vs same days last year). Shows % change for spend, clicks, CPC, conversions, CPA, ROAS.",
+            description: "Compare performance metrics across two time periods for an account — use mtd_vs_prior_mtd for equal complete days. this_month_vs_last_month includes the full prior month. Also supports last 7 vs prior 7, last 30 vs prior 30, or year-over-year (YTD this year vs same days last year). Shows % change for spend, clicks, CPC, conversions, CPA, ROAS.",
             inputSchema: {
                 type: "object",
                 properties: {
                     account_name: { type: "string", description: "Client name (partial match ok)" },
                     comparison: {
                         type: "string",
-                        description: "this_month_vs_last_month | last_7_days_vs_prior_7_days | last_30_days_vs_prior_30_days | year_over_year",
-                        enum: ["this_month_vs_last_month", "last_7_days_vs_prior_7_days", "last_30_days_vs_prior_30_days", "year_over_year"],
+                        description: "mtd_vs_prior_mtd | this_month_vs_last_month | last_7_days_vs_prior_7_days | last_30_days_vs_prior_30_days | year_over_year",
+                        enum: ["mtd_vs_prior_mtd", "this_month_vs_last_month", "last_7_days_vs_prior_7_days", "last_30_days_vs_prior_30_days", "year_over_year"],
                     },
                     platform: {
                         type: "string",
@@ -7793,6 +7789,12 @@ function makeServer() {
                         type: "array",
                         description: "Future budget changes: [{from: 'YYYY-MM-DD', budget: 2000}]",
                         items: { type: "object", properties: { from: { type: "string" }, budget: { type: "number" }, nc_budget: { type: "number" } }, required: ["from"] },
+                    },
+                    pacing_steps: {
+                        type: "array", description: "Google/Meta only. Contiguous phase totals for a complete month or flight, in date order. [] clears.",
+                        items: { type: "object", required: ["from", "through", "budget"], properties: {
+                            from: { type: "string" }, through: { type: "string" }, budget: { type: "number", exclusiveMinimum: 0 },
+                        } },
                     },
                     campaign_budgets: {
                         type: "array",
@@ -9741,7 +9743,26 @@ async function dispatchToolCall(name, args = {}) {
     const { today, yesterday, month_start, dom, pace_dom, dim } = getDateInfo();
     let result;
 
-    if (name === "get_google_pacing") {
+    if (name === "preview_change_batch") {
+        result = await require("./src/change-review").review(args.changes, {
+            mapLimit, validateBudgets, googleAccounts: GOOGLE_ACCOUNTS, metaAccounts: META_ACCOUNTS,
+            async googleCampaigns(cid, info) {
+                const { token, error } = await getGoogleAccessToken(cid);
+                if (error) throw new Error(error);
+                return listGoogleCampaignsAll(token, cid, info.mcc);
+            },
+            async metaObject(row, fields) {
+                const { creative_id, ...updates } = row.proposed;
+                if (creative_id) updates.creative = { creative_id };
+                const check = await require("./src/mcp/ownership").validateOwnership("update_meta_object", {
+                    account_name: row.account, level: row.level, object_id: row.object_id, updates,
+                }, { metaAccounts: META_ACCOUNTS, resolveAccount, metaGetAll, metaGet });
+                if (check?.error) throw new Error(check.error);
+                if (check.account_id !== row.account_id) throw new Error("Account selection changed.");
+                return metaGet(row.object_id, { fields: fields.join(",") });
+            },
+        });
+    } else if (name === "get_google_pacing") {
         const { token, error } = await getGoogleAccessToken();
         if (error) return { content: [{ type: "text", text: JSON.stringify({ error: `Auth failed: ${error}` }) }] };
         const googlePacing = partitionSkipped(await buildGoogleRows(token, pace_dom, dim, today, month_start, yesterday));
@@ -9764,6 +9785,10 @@ async function dispatchToolCall(name, args = {}) {
         const g = partitionSkipped(googleRows);
         const m = partitionSkipped(metaRows);
         result = { date: today, spend_through: yesterday, day: dom, days_in_month: dim, google: g.active, meta: m.active };
+        result.tracked_accounts = {
+            google: Object.keys(GOOGLE_ACCOUNTS).length, meta: Object.keys(META_ACCOUNTS).length,
+            linkedin: Object.keys(LINKEDIN_ACCOUNTS).length, stackadapt: Object.keys(STACKADAPT_ADVERTISERS).length,
+        };
         if (stackadaptRows) result.stackadapt = stackadaptRows;
         if (linkedinRows) result.linkedin = linkedinRows;
         const allSkipped = [...g.skipped, ...m.skipped];
@@ -9858,27 +9883,17 @@ async function dispatchToolCall(name, args = {}) {
         const dateRange = args.date_range || "THIS_MONTH";
         const startDate = args.start_date;
         const endDate   = args.end_date;
-        const match     = Object.entries(GOOGLE_ACCOUNTS).find(([, info]) => info.name.toLowerCase().includes(search));
+        const { match, error: matchError } = resolveAccount(GOOGLE_ACCOUNTS, search);
         if (!match) {
-            result = { error: `No Google account found matching '${args.account_name}'` };
+            result = { error: matchError };
         } else {
             const [cid, info] = match;
             const { token, error } = await getGoogleAccessToken(cid);
             if (error) { result = { error: `Auth failed: ${error}` }; }
             else {
                 try {
-                    const st = await fetchSearchTerms(token, cid, info.mcc, dateRange, startDate, endDate);
-                    if (args.summary_only) {
-                        delete st.all_terms;
-                        st.note = "summary_only — all_terms omitted; total_terms reflects the full count.";
-                    } else {
-                        const limit = args.limit || 100;
-                        if (st.all_terms.length > limit) {
-                            st.all_terms = st.all_terms.slice(0, limit);
-                            st.note = `all_terms truncated to top ${limit} by spend (of ${st.total_terms}); pass a higher limit for more.`;
-                        }
-                    }
-                    result = { account: info.name, date_range: dateRange, ...st };
+                    const data = await fetchSearchTerms(token, cid, info.mcc, dateRange, startDate, endDate);
+                    result = { account: info.name, date_range: dateRange, ...searchTermPage(data, args) };
                 } catch (e) {
                     result = { error: e.message };
                 }
@@ -10593,17 +10608,25 @@ async function dispatchToolCall(name, args = {}) {
 
         try {
             const { p1, p2 } = getCompareDateRanges(comparison);
-            result = { account: args.account_name, comparison, p1_label: p1.label, p2_label: p2.label };
+            const count = p => (Date.parse(p.end) - Date.parse(p.start)) / 86400000 + 1;
+            if (count(p1) <= 0 || count(p2) <= 0) throw new Error("No complete days in the selected period.");
+            const comparable = count(p1) === count(p2);
+            result = {
+                account: args.account_name, comparison, p1_label: p1.label, p2_label: p2.label,
+                periods: [p1, p2].map(p => ({ ...p, days: count(p) })), comparable,
+                ...(!comparable && { warnings: ["Unequal day counts. Totals are benchmarks only. Use mtd_vs_prior_mtd for matched months."] }),
+            };
 
             const diff = (cur, pri, isNegGood = false) => {
+                if (!comparable) return { current: cur, prior: pri, change: null, trend: null };
                 const chg = pctChange(cur, pri);
                 const good = isNegGood ? (cur <= pri) : (cur >= pri);
                 return { current: cur, prior: pri, change: chg, trend: chg === "—" ? "flat" : good ? "up" : "down" };
             };
 
             if (platform === "google" || platform === "both") {
-                const match = Object.entries(GOOGLE_ACCOUNTS).find(([, i]) => i.name.toLowerCase().includes(search));
-                if (!match) { result.google_error = `No Google account matching '${args.account_name}'`; }
+                const { match, error: matchError } = resolveAccount(GOOGLE_ACCOUNTS, search);
+                if (!match) { result.google_error = matchError; }
                 else {
                     const [cid, info] = match;
                     const { token, error: authErr } = await getGoogleAccessToken(cid);
@@ -10628,8 +10651,8 @@ async function dispatchToolCall(name, args = {}) {
             }
 
             if (platform === "meta" || platform === "both") {
-                const match = Object.entries(META_ACCOUNTS).find(([, i]) => i.name.toLowerCase().includes(search));
-                if (!match) { result.meta_error = `No Meta account matching '${args.account_name}'`; }
+                const { match, error: matchError } = resolveAccount(META_ACCOUNTS, search);
+                if (!match) { result.meta_error = matchError; }
                 else {
                     const [accountId, info] = match;
                     const [cur, pri] = await Promise.all([
@@ -13513,10 +13536,12 @@ async function dispatchToolCall(name, args = {}) {
                     if (mtdErr) errors.push(`${gAcct.name} (Google) pacing: ${mtdErr}`);
                     if (monthlyBudget > 0 && !isFlight && pace_dom > 0 && mtdSpend != null) {
                         const effectiveBudget = monthlyBudget;
-                        const projected = pace_dom > 0 ? Math.round((mtdSpend / pace_dom) * dim * 100) / 100 : mtdSpend;
+                        const projected = gAcct.pacing_steps?.length
+                            ? stepPlan(gAcct.pacing_steps, month_start, today.slice(0, 8) + dim, today, effectiveBudget, mtdSpend).projected
+                            : Math.round((mtdSpend / pace_dom) * dim * 100) / 100;
                         const deviationPct = effectiveBudget > 0 ? Math.round(((projected - effectiveBudget) / effectiveBudget) * 100 * 10) / 10 : 0;
                         const tolerance = hc.pacing_tolerance_pct;
-                        if (Math.abs(deviationPct) > tolerance) {
+                        if (Math.abs(deviationPct) >= tolerance) {
                             const sev = Math.abs(deviationPct) > 25 ? "critical" : "warning";
                             const dir = deviationPct > 0 ? "over" : "under";
                             addFinding(sev, "pacing_drift", gAcct.name, "google",
@@ -13869,10 +13894,12 @@ async function dispatchToolCall(name, args = {}) {
                         const { spend, error: spendErr } = await fetchMetaMTD(metaId, month_start, yesterday, mAcct.campaign_prefix);
                         if (!spendErr && spend != null) {
                             const budget = metaBudget;
-                            const projected = pace_dom > 0 ? Math.round((spend / pace_dom) * dim * 100) / 100 : spend;
+                            const projected = mAcct.pacing_steps?.length
+                                ? stepPlan(mAcct.pacing_steps, month_start, today.slice(0, 8) + dim, today, budget, spend).projected
+                                : Math.round((spend / pace_dom) * dim * 100) / 100;
                             const deviationPct = Math.round(((projected - budget) / budget) * 100 * 10) / 10;
                             const tolerance = hc.pacing_tolerance_pct;
-                            if (Math.abs(deviationPct) > tolerance) {
+                            if (Math.abs(deviationPct) >= tolerance) {
                                 const sev = Math.abs(deviationPct) > 25 ? "critical" : "warning";
                                 addFinding(sev, "pacing_drift", mAcct.name, "meta",
                                     `Projected $${projected.toLocaleString()} vs $${budget.toLocaleString()} budget (${deviationPct > 0 ? "+" : ""}${deviationPct}%)`,
@@ -15703,7 +15730,7 @@ async function main() {
 
 module.exports = {
     handleToolCall, makeServer, main,
-    getPacingLabel, getFlightPacing, buildDailyBudgetRec, getDateInfo, getEffectiveBudget, pctChange,
+    getPacingLabel, getFlightPacing, buildDailyBudgetRec, getDateInfo, getCompareDateRanges, searchTermPage, getEffectiveBudget, pctChange,
     // Exported for tests
     clampTopN, fetchPlacementPerformance, PLACEMENT_VIEWS, shapeAgg, emptyAgg, addAgg, mergeAgg, listingCaseValueLabel, SHOPPING_GROUP_DIMENSIONS,
     buildPmaxChannelReport, pmaxChannelName,
