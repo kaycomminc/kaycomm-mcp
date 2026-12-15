@@ -228,7 +228,19 @@
       "mcc": "7631184147",
       "health": {
         "conversion_type": "lead"
-      }
+      },
+      "notes": [
+        {
+          "text": "2026-12-15 (Jason): Shared negative list 'NSW - Financing Competitors' (98 phrase-match competitor financing brands: Wisetack, Abunda, Koalafi, Bread Pay, GreenSky, Acima, Sunbit, Klarna, Affirm, Snap, Progressive, PayTomorrow, etc.) attached to NSW - Financing + NSW - Financing (Offer to Customers). Before this, ~84% of financing search-term spend (30d) went to competitor brands; expect lower spend/clicks short term. New ad group 'How to Offer Financing' (11 phrase keywords, 1 RSA → /financing/) built PAUSED in NSW - Financing (Offer to Customers), awaiting enable. Financing campaigns are rank-limited (<10% IS, QS 1-4).",
+          "added": "2026-12-15",
+          "expires": "2027-01-31"
+        },
+        {
+          "text": "2026-12-15 (Jason): 'How to Offer Financing' ad group in NSW - Financing (Offer to Customers) ENABLED (supersedes 'built PAUSED' in the earlier 12/15 note). Shares the campaign's $8.75/day budget; ad approval was pending at enable.",
+          "added": "2026-12-15",
+          "expires": "2027-01-31"
+        }
+      ]
     },
     "9694376492": {
       "name": "Enzoic",
