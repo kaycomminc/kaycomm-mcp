@@ -1,5 +1,10 @@
 {
   "health_defaults": {
+    "overspend_threshold": 0,
+    "forecast_watch_pct": 95,
+    "forecast_under_pct": 90,
+    "overdelivery_pct": 5,
+    "minimum_daily_change": 2,
     "pacing_tolerance_pct": 5,
     "conversion_dry_spell_hours": 72,
     "cpa_tolerance_pct": 25,
@@ -239,6 +244,11 @@
           "text": "2026-12-15 (Jason): 'How to Offer Financing' ad group in NSW - Financing (Offer to Customers) ENABLED (supersedes 'built PAUSED' in the earlier 12/15 note). Shares the campaign's $8.75/day budget; ad approval was pending at enable.",
           "added": "2026-12-15",
           "expires": "2027-01-31"
+        },
+        {
+          "text": "2026-12-15 (Jason): Second shared negative list 'NSW - Financing Consumer & Retailer' (53 phrase negatives: retailer brands like Wayfair/NFM/Aaron's/AFW/Mattress Firm, equipment/PC brands Kubota/John Deere/Dell, auto terms car/auto/used car/buy here pay here, and consumer intent no credit check/bad credit/login/rent to own/pay monthly) attached to both NSW financing campaigns. Checked against all live financing keywords: no conflicts.",
+          "added": "2026-12-15",
+          "expires": "2027-01-31"
         }
       ]
     },
@@ -439,7 +449,9 @@
       "cpv_goal": 0.025
     },
     "7561614735": {
-      "health": { "overspend_threshold": 100 },
+      "health": {
+        "overspend_threshold": 100
+      },
       "name": "PCL Construction",
       "budget": 15010.8,
       "mcc": "7631184147",
