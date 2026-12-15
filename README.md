@@ -625,3 +625,7 @@ attachment fails, the result carries `ATTACH_FAILED` with the orphaned
 than blindly retrying. On success, `verification` re-reads the creative and
 compares the stored tracking. The previous creative is left in place, unattached,
 for rollback via `update_meta_object`.
+
+### Meta reporting fields
+
+For get_meta_insights, set level to ad and include_ad_id to true to retain the exact string ID for creative joins. Use breakdown none to omit segmentation or publisher_platform for separate publisher rows. Set include_conversions to true for conversions_requested and conversions_<event> counts. Website contacts use conversions_contact_website. Omitted events are sparse. The result includes total_rows and marks truncated when more than 5,000 rows match. Request a smaller interval in that case.

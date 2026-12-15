@@ -72,6 +72,15 @@ global.fetch = async (input, options = {}) => {
 
   if (method === 'GET') {
     const id = url.pathname.split('/').filter(Boolean).at(-1);
+    if (id === 'insights') {
+      const fields = url.searchParams.get('fields').split(',')
+      return response({data:[{
+        ...(fields.includes('ad_id') ? {ad_id:'1234567890123456789'} : {}),
+        ...(fields.includes('conversions') ? {conversions:[{action_type:'contact_website',value:'3'},{action_type:'contact_offline',value:'9'}]} : {}),
+        ...(url.searchParams.has('breakdowns') ? {publisher_platform:'facebook'} : {}),
+        campaign_name:'Campaign',adset_name:'Set',ad_name:'Ad',impressions:'10'
+      }]})
+    }
     if (id === 'adcreatives') return response({data:[]});
     // Placement video fixtures: 904 is a single-video creative; 905 (4:5) is in
     // the ad account library, 906 (9:16) is only readable by ID.
@@ -567,3 +576,17 @@ test('get_meta_pixel_health: pixel_id filter, foreign pixel rejected, unknown ac
   const missing = await invoke('get_meta_pixel_health', { account_name: 'Nobody' });
   assert.equal(missing.value._meta.status, 'error');
 });
+
+test('Meta reporting requests stable IDs, website conversions and optional unsplit results', async () => {
+  const args = {account_name:'Audit Client A',level:'ad',breakdown:'publisher_platform'}
+  const plain = (await invoke('get_meta_insights',args)).value
+  assert.equal(plain.rows[0].publisher_platform,'facebook')
+  assert.equal(plain.rows[0].ad_id,undefined)
+  const result = (await invoke('get_meta_insights',{...args,include_ad_id:true,include_conversions:true,breakdown:'none'})).value
+  assert.equal(result.rows[0].ad_id,'1234567890123456789')
+  assert.equal(result.rows[0].publisher_platform,undefined)
+  assert.equal(result.rows[0].conversions_contact_website,3)
+  assert.equal(result.rows[0].conversions_contact_offline,9)
+  assert.equal(result.conversions_requested,true)
+  assert.ok((await invoke('get_meta_insights',{...args,level:'account',include_ad_id:true})).wire.isError)
+})

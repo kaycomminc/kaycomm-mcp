@@ -9606,10 +9606,12 @@ function makeServer() {
                 type: "object",
                 properties: {
                     account_name: { type: "string", description: "Meta account name (partial match ok)" },
+                    include_ad_id: { type: "boolean", description: "Include the stable ad ID for ad-level joins." },
+                    include_conversions: { type: "boolean", description: "Request Meta conversion events including contact_website, separate from actions." },
                     breakdown: {
                         type: "string",
-                        enum: ["age", "gender", "country", "region", "publisher_platform", "platform_position", "device_platform", "impression_device"],
-                        description: "Dimension to break down by",
+                        enum: ["none", "age", "gender", "country", "region", "publisher_platform", "platform_position", "device_platform", "impression_device"],
+                        description: "Dimension to break down by, or none for unsplit rows",
                     },
                     date_preset: {
                         type: "string",
@@ -15155,8 +15157,12 @@ async function dispatchToolCall(name, args = {}) {
 
     } else if (name === "get_meta_insights") {
         const search = (args.account_name || "").toLowerCase();
-        const acctMatch = Object.entries(META_ACCOUNTS).find(([, info]) => info.name.toLowerCase().includes(search));
-        if (!acctMatch) {
+        const matches = Object.entries(META_ACCOUNTS).filter(([, info]) => info.name.toLowerCase().includes(search));
+        const exact = matches.filter(([, info]) => info.name.toLowerCase() === search);
+        const acctMatch = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : null;
+        if (!acctMatch && matches.length) {
+            result = { error: "Ambiguous Meta account. Use an exact account name." };
+        } else if (!acctMatch) {
             result = { error: `No Meta account found matching '${args.account_name}'. Available: ${Object.values(META_ACCOUNTS).map(a => a.name).join(", ")}` };
         } else {
             const [accountId, info] = acctMatch;
@@ -15164,12 +15170,14 @@ async function dispatchToolCall(name, args = {}) {
                 const level = args.level || "account";
                 // Meta rejects platform_position alone (with action fields); it must be paired with publisher_platform.
                 const breakdowns = args.breakdown === "platform_position" ? "publisher_platform,platform_position" : args.breakdown;
+                if (args.include_ad_id && level !== "ad") throw new Error("Ad ID requires ad level");
                 const nameFields = level === "ad" ? ",campaign_name,adset_name,ad_name"
                     : level === "adset" ? ",campaign_name,adset_name"
                     : level === "campaign" ? ",campaign_name" : "";
                 const params = {
-                    fields: "spend,impressions,clicks,ctr,cpc,cpm,actions,cost_per_action_type,reach,frequency" + nameFields,
-                    breakdowns,
+                    fields: "spend,impressions,clicks,ctr,cpc,cpm,actions,cost_per_action_type,reach,frequency" + nameFields
+                        + (args.include_ad_id ? ",ad_id" : "") + (args.include_conversions ? ",conversions" : ""),
+                    ...(breakdowns === "none" ? {} : { breakdowns }),
                 };
                 const datePreset = args.date_preset || (args.start_date ? undefined : "last_30d");
                 if (datePreset) params.date_preset = datePreset;
@@ -15194,7 +15202,7 @@ async function dispatchToolCall(name, args = {}) {
                 const formatted = rows.map(r => {
                     const row = {
                         ...(args.breakdown === "platform_position" ? { publisher_platform: r.publisher_platform } : {}),
-                        [args.breakdown]: r[args.breakdown],
+                        ...(args.breakdown === "none" ? {} : { [args.breakdown]: r[args.breakdown] }),
                         spend: parseFloat(r.spend || 0),
                         impressions: parseInt(r.impressions || 0),
                         clicks: parseInt(r.clicks || 0),
@@ -15209,6 +15217,19 @@ async function dispatchToolCall(name, args = {}) {
                     const windowValue = a => windows
                         ? windows.reduce((s, w) => s + parseFloat(a[w] || 0), 0)
                         : parseFloat(a.value);
+                    if (args.include_ad_id) {
+                        if (typeof r.ad_id !== "string" || !/^\d+$/.test(r.ad_id)) throw new Error("Missing Meta ad ID");
+                        row.ad_id = r.ad_id;
+                    }
+                    if (args.include_conversions) {
+                        if (r.conversions !== undefined && !Array.isArray(r.conversions)) throw new Error("Invalid conversions");
+                        for (const event of r.conversions || []) {
+                            const count = windowValue(event);
+                            const key = "conversions_" + event.action_type;
+                            if (!event.action_type || !Number.isFinite(count) || Object.hasOwn(row, key)) throw new Error("Invalid conversion event");
+                            row[key] = count;
+                        }
+                    }
                     if (r.actions) {
                         for (const a of r.actions) {
                             const n = windowValue(a);
@@ -15228,7 +15249,10 @@ async function dispatchToolCall(name, args = {}) {
                     }
                     return row;
                 });
-                result = { account: info.name, breakdown: args.breakdown, level, date_preset: datePreset, attribution, total_rows: formatted.length, rows: formatted };
+                const cap = args.include_ad_id || args.include_conversions || args.breakdown === "none" ? 5000 : formatted.length;
+                result = { account: info.name, breakdown: args.breakdown, level, date_preset: datePreset, attribution, ...(args.include_conversions ? { conversions_requested: true } : {}),
+                    total_rows: formatted.length, rows: formatted.slice(0, cap),
+                    ...(formatted.length > cap ? { truncated: true } : {}) };
             } catch (e) { result = { error: e.message }; }
         }
 
