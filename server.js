@@ -870,12 +870,22 @@ async function fetchGoogleMTDbyNC(token, customerId, mccId, monthStart, yesterda
     }
 }
 
+// An ENABLED campaign can still be unable to serve: Google marks it ENDED once
+// its end date passes (the UI shows "Ended", the API still says ENABLED).
+// Treat either signal as ended so budget and list tools don't report it live.
+function isGoogleCampaignEnded(campaign, today = getDateInfo().today) {
+    if (!campaign) return false;
+    if (campaign.servingStatus === "ENDED") return true;
+    const end = campaign.endDateTime || campaign.endDate;
+    return !!(end && String(end).slice(0, 10) < today);
+}
+
 // Sum of enabled campaigns' daily budgets, deduped by budget resource so shared
 // budgets count once. NC split follows the same rule as fetchGoogleMTDbyNC.
 async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null, state = {}) {
     const rows = await googleSearch(token, customerId, mccId, `
         SELECT campaign.name, campaign.advertising_channel_type, campaign.start_date_time, campaign.end_date_time,
-               campaign_budget.resource_name, campaign_budget.amount_micros
+               campaign.serving_status, campaign_budget.resource_name, campaign_budget.amount_micros
         FROM campaign
         WHERE campaign.status = 'ENABLED'`);
     state.resources = rows;
@@ -885,8 +895,7 @@ async function fetchGoogleDailyBudgets(token, customerId, mccId, prefix = null, 
     const seen = new Set();
     let total = 0, nc = 0, campaigns = 0;
     for (const row of rows) {
-        const end = row.campaign?.endDateTime;
-        if (end && end.slice(0, 10) < today) continue;
+        if (isGoogleCampaignEnded(row.campaign, today)) continue;
         if (row.campaign?.startDateTime?.slice(0, 10) > today) continue;
         if (!inCampaignScope(row.campaign?.name, prefix)) continue;
         campaigns++;
@@ -1246,9 +1255,11 @@ async function fetchGoogleCampaignLines(token, customerId, mccId, monthStart, ye
             SELECT campaign.name, metrics.cost_micros
             FROM campaign WHERE segments.date BETWEEN '${monthStart}' AND '${yesterday}'`),
         googleSearch(token, customerId, mccId, `
-            SELECT campaign.name, campaign.status, campaign_budget.amount_micros
+            SELECT campaign.name, campaign.status, campaign.serving_status, campaign.end_date_time,
+                   campaign_budget.amount_micros
             FROM campaign WHERE campaign.status != 'REMOVED'`),
     ]);
+    const today = getDateInfo().today;
     const spend = {}, daily = {}, status = {};
     for (const r of spendRows) {
         const k = r.campaign.name.toLowerCase();
@@ -1257,7 +1268,8 @@ async function fetchGoogleCampaignLines(token, customerId, mccId, monthStart, ye
     for (const r of campRows) {
         const k = r.campaign.name.toLowerCase();
         status[k] = r.campaign.status;
-        daily[k] = r.campaign.status === "ENABLED" ? parseInt(r.campaignBudget?.amountMicros || 0) / 1_000_000 : 0;
+        const live = r.campaign.status === "ENABLED" && !isGoogleCampaignEnded(r.campaign, today);
+        daily[k] = live ? parseInt(r.campaignBudget?.amountMicros || 0) / 1_000_000 : 0;
     }
     return { spend, daily, status };
 }
@@ -4559,7 +4571,25 @@ async function addKeywordsToAdGroup(token, customerId, mccId, adGroupResourceNam
     return (data.results || []).map(r => r.resourceName).filter(Boolean);
 }
 
-async function addRSAToAdGroup(token, customerId, mccId, adGroupResourceName, headlines, descriptions, finalUrl) {
+// RSA display paths: each up to 15 chars; path2 needs path1. Returns an error string or null.
+function validateRsaPaths(path1, path2) {
+    const p1 = path1 == null ? "" : String(path1).trim();
+    const p2 = path2 == null ? "" : String(path2).trim();
+    if (p1.length > 15) return `path1 '${p1}' is ${p1.length} chars (max 15)`;
+    if (p2.length > 15) return `path2 '${p2}' is ${p2.length} chars (max 15)`;
+    if (p2 && !p1) return "path2 requires path1";
+    if (/\s/.test(p1) || /\s/.test(p2)) return "display paths cannot contain spaces (use hyphens)";
+    return null;
+}
+
+function rsaPathFields(paths = {}) {
+    const out = {};
+    if (paths.path1) out.path1 = String(paths.path1).trim();
+    if (paths.path2) out.path2 = String(paths.path2).trim();
+    return out;
+}
+
+async function addRSAToAdGroup(token, customerId, mccId, adGroupResourceName, headlines, descriptions, finalUrl, paths = {}) {
     // Use service-level adGroupAds:mutate endpoint
     const resp = await fetchFn(
         `https://googleads.googleapis.com/${GOOGLE_API_VERSION}/customers/${customerId}/adGroupAds:mutate`,
@@ -4581,6 +4611,7 @@ async function addRSAToAdGroup(token, customerId, mccId, adGroupResourceName, he
                             responsiveSearchAd: {
                                 headlines:    headlines.map(h => ({ text: h.text, ...(h.pinned_field ? { pinnedField: h.pinned_field } : {}) })),
                                 descriptions: descriptions.map(d => ({ text: d.text, ...(d.pinned_field ? { pinnedField: d.pinned_field } : {}) })),
+                                ...rsaPathFields(paths),
                             },
                         },
                     },
@@ -4628,7 +4659,7 @@ async function createAdGroupInCampaign(token, customerId, mccId, campaignResourc
     // Step 3: Add RSA if provided (requires final_url)
     let adResource = null;
     if (config.headlines?.length >= 3 && config.descriptions?.length >= 2 && config.final_url) {
-        adResource = await addRSAToAdGroup(token, customerId, mccId, agResource, config.headlines, config.descriptions, config.final_url);
+        adResource = await addRSAToAdGroup(token, customerId, mccId, agResource, config.headlines, config.descriptions, config.final_url, { path1: config.path1, path2: config.path2 });
     }
 
     return {
@@ -5370,6 +5401,8 @@ async function getAdGroupAds(token, customerId, mccId, campaignSearch, adGroupSe
             ad_group_ad.ad.final_urls,
             ad_group_ad.ad.responsive_search_ad.headlines,
             ad_group_ad.ad.responsive_search_ad.descriptions,
+            ad_group_ad.ad.responsive_search_ad.path1,
+            ad_group_ad.ad.responsive_search_ad.path2,
             ad_group_ad.status,
             ad_group_ad.policy_summary.approval_status,
             ad_group.name,
@@ -5406,13 +5439,31 @@ async function getAdGroupAds(token, customerId, mccId, campaignSearch, adGroupSe
         final_urls:    r.adGroupAd.ad.finalUrls || [],
         headlines:     (r.adGroupAd.ad.responsiveSearchAd?.headlines || []).map(h => ({ text: h.text, pinned: h.pinnedField || null })),
         descriptions:  (r.adGroupAd.ad.responsiveSearchAd?.descriptions || []).map(d => ({ text: d.text, pinned: d.pinnedField || null })),
+        path1:         r.adGroupAd.ad.responsiveSearchAd?.path1 || null,
+        path2:         r.adGroupAd.ad.responsiveSearchAd?.path2 || null,
     }));
 }
 
-async function updateRSA(token, customerId, mccId, adResourceName, headlines, descriptions) {
-    // headlines / descriptions: [{text, pinned_field?}]  pinned_field = "HEADLINE_1" | "HEADLINE_2" | "HEADLINE_3" | "DESCRIPTION_1" | "DESCRIPTION_2"
-    const headlineObjs = headlines.map(h => ({ text: h.text, ...(h.pinned_field ? { pinnedField: h.pinned_field } : {}) }));
-    const descObjs     = descriptions.map(d => ({ text: d.text, ...(d.pinned_field ? { pinnedField: d.pinned_field } : {}) }));
+async function updateRSA(token, customerId, mccId, adResourceName, headlines, descriptions, paths = {}) {
+    // headlines / descriptions: [{text, pinned_field?}] or null to leave unchanged.
+    // paths: { path1, path2 } — undefined leaves a path unchanged, "" clears it.
+    const rsa = {}, mask = [];
+    if (headlines) {
+        rsa.headlines = headlines.map(h => ({ text: h.text, ...(h.pinned_field ? { pinnedField: h.pinned_field } : {}) }));
+        mask.push("responsive_search_ad.headlines");
+    }
+    if (descriptions) {
+        rsa.descriptions = descriptions.map(d => ({ text: d.text, ...(d.pinned_field ? { pinnedField: d.pinned_field } : {}) }));
+        mask.push("responsive_search_ad.descriptions");
+    }
+    for (const k of ["path1", "path2"]) {
+        if (paths[k] !== undefined && paths[k] !== null) {
+            const v = String(paths[k]).trim();
+            if (v) rsa[k] = v;
+            mask.push(`responsive_search_ad.${k}`);
+        }
+    }
+    if (!mask.length) throw new Error("updateRSA: nothing to update");
     const resp = await fetchFn(
         `https://googleads.googleapis.com/${GOOGLE_API_VERSION}/customers/${customerId}/googleAds:mutate`,
         {
@@ -5428,9 +5479,9 @@ async function updateRSA(token, customerId, mccId, adResourceName, headlines, de
                     adOperation: {
                         update: {
                             resourceName: adResourceName,
-                            responsiveSearchAd: { headlines: headlineObjs, descriptions: descObjs },
+                            responsiveSearchAd: rsa,
                         },
-                        updateMask: "responsive_search_ad.headlines,responsive_search_ad.descriptions",
+                        updateMask: mask.join(","),
                     },
                 }],
             }),
@@ -6074,14 +6125,21 @@ async function fetchChangeHistory(token, customerId, mccId, days, resourceType) 
 async function listGoogleCampaignsAll(token, customerId, mccId) {
     const rows = await googleSearch(token, customerId, mccId, `
         SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type,
+               campaign.serving_status, campaign.end_date_time,
                campaign_budget.amount_micros, campaign_budget.resource_name, campaign.resource_name
         FROM campaign
         WHERE campaign.status != 'REMOVED'
         ORDER BY campaign.name`);
+    const today = getDateInfo().today;
     return rows.map(r => ({
         id:            r.campaign.id,
         name:          r.campaign.name,
         status:        r.campaign.status,
+        // status stays the raw API value (name lookups and enable/pause rely on it);
+        // ended flags an ENABLED campaign that can't serve because its end date passed.
+        ...(r.campaign.status === "ENABLED" && isGoogleCampaignEnded(r.campaign, today)
+            ? { ended: true, serving_status: "ENDED", end_date: String(r.campaign.endDateTime || "").slice(0, 10) || null }
+            : {}),
         type:          r.campaign.advertisingChannelType,
         daily_budget:  r.campaignBudget?.amountMicros
                            ? "$" + (parseInt(r.campaignBudget.amountMicros) / 1_000_000).toFixed(2)
@@ -7976,6 +8034,8 @@ function makeServer() {
                         },
                     },
                     final_url:  { type: "string", description: "Final URL for the RSA (required if headlines/descriptions provided)" },
+                    path1: { type: "string", description: "RSA display path 1 (max 15 chars, no spaces), e.g. 'Private-Rides'" },
+                    path2: { type: "string", description: "RSA display path 2 (max 15 chars, no spaces). Requires path1." },
                     confirm: { type: "boolean", description: "Set true to create. Omit for dry run." },
                 },
                 required: ["account_name", "campaign_name", "ad_group_name"],
@@ -8027,6 +8087,8 @@ function makeServer() {
                         },
                     },
                     final_url: { type: "string", description: "Final URL for the RSA (required if providing headlines)" },
+                    path1: { type: "string", description: "RSA display path 1 (max 15 chars, no spaces), e.g. 'Private-Rides'" },
+                    path2: { type: "string", description: "RSA display path 2 (max 15 chars, no spaces). Requires path1." },
                     confirm:   { type: "boolean", description: "Set true to apply. Omit for dry run." },
                 },
                 required: ["account_name", "ad_group_resource"],
@@ -8264,8 +8326,8 @@ function makeServer() {
         },
         {
             name: "update_ad_copy",
-            description: "View or update responsive search ad (RSA) headlines and descriptions in a Google Ads ad group. " +
-                "Omit headlines/descriptions to preview current copy. Provide new copy to replace it. " +
+            description: "View or update responsive search ad (RSA) headlines, descriptions, and display paths (path1/path2) in a Google Ads ad group. " +
+                "Omit headlines/descriptions/paths to preview current copy. Provide new copy to replace it; paths can be updated alone (pass \"\" to clear one). " +
                 "Dry run by default — set confirm=true to apply. Google requires 3–15 headlines and 2–4 descriptions.",
             inputSchema: {
                 type: "object",
@@ -8298,6 +8360,8 @@ function makeServer() {
                             required: ["text"],
                         },
                     },
+                    path1: { type: "string", description: "Display path 1 (max 15 chars, no spaces). Pass \"\" to clear. Can be set without headlines/descriptions." },
+                    path2: { type: "string", description: "Display path 2 (max 15 chars, no spaces). Requires path1. Pass \"\" to clear." },
                     confirm: { type: "boolean", description: "Set true to apply changes. Omit for dry run / preview." },
                 },
                 required: ["account_name", "campaign_name"],
@@ -11631,9 +11695,12 @@ async function dispatchToolCall(name, args = {}) {
         const keywords   = args.keywords   || [];
         const headlines  = args.headlines  || [];
         const descs      = args.descriptions || [];
+        const pathErr    = validateRsaPaths(args.path1, args.path2);
 
         if (!args.ad_group_name) {
             result = { error: "ad_group_name is required." };
+        } else if (pathErr) {
+            result = { error: pathErr };
         } else {
             const { match: match, error: matchErr } = resolveAccount(GOOGLE_ACCOUNTS, search, { confirmed: args.confirm === true });
             if (!match) {
@@ -11667,6 +11734,8 @@ async function dispatchToolCall(name, args = {}) {
                                     has_rsa:       headlines.length >= 3 && descs.length >= 2,
                                     headlines:     headlines.map(h => h.text),
                                     descriptions:  descs.map(d => d.text),
+                                    path1:         args.path1 || null,
+                                    path2:         args.path2 || null,
                                 },
                             };
                         } else {
@@ -11677,6 +11746,8 @@ async function dispatchToolCall(name, args = {}) {
                                 headlines,
                                 descriptions: descs,
                                 final_url:    args.final_url || null,
+                                path1:        args.path1,
+                                path2:        args.path2,
                             });
                             result = {
                                 success:  true,
@@ -11701,8 +11772,14 @@ async function dispatchToolCall(name, args = {}) {
         const finalUrl    = args.final_url   || null;
         const confirm     = args.confirm === true;
         const hasRsa      = headlines.length >= 3 && descs.length >= 2 && finalUrl;
+        const paths       = { path1: args.path1, path2: args.path2 };
+        const pathErr     = validateRsaPaths(args.path1, args.path2);
 
-        if (!agResource) {
+        if (pathErr) {
+            result = { error: pathErr };
+        } else if ((args.path1 || args.path2) && !hasRsa) {
+            result = { error: "path1/path2 apply to a new RSA; provide headlines + descriptions + final_url (use update_ad_copy to change paths on an existing ad)." };
+        } else if (!agResource) {
             result = { error: "ad_group_resource is required (e.g. customers/123/adGroups/456)" };
         } else if (!keywords.length && !hasRsa) {
             result = { error: "Provide keywords, or headlines + descriptions + final_url for an RSA." };
@@ -11722,7 +11799,7 @@ async function dispatchToolCall(name, args = {}) {
                             account:          info.name,
                             ad_group_resource: agResource,
                             keywords_to_add:  keywords.map(k => `[${k.match_type || "EXACT"}] ${k.text}`),
-                            rsa_to_add:       hasRsa ? { headlines: headlines.map(h => h.text), descriptions: descs.map(d => d.text), final_url: finalUrl } : null,
+                            rsa_to_add:       hasRsa ? { headlines: headlines.map(h => h.text), descriptions: descs.map(d => d.text), final_url: finalUrl, path1: args.path1 || null, path2: args.path2 || null } : null,
                         };
                     } else {
                         try {
@@ -11732,7 +11809,7 @@ async function dispatchToolCall(name, args = {}) {
                                 kwCount = kwRes.length;
                             }
                             if (hasRsa) {
-                                adResource = await addRSAToAdGroup(token, cid, info.mcc, agResource, headlines, descs, finalUrl);
+                                adResource = await addRSAToAdGroup(token, cid, info.mcc, agResource, headlines, descs, finalUrl, paths);
                             }
                             result = {
                                 success:           true,
@@ -11761,14 +11838,15 @@ async function dispatchToolCall(name, args = {}) {
                     const { token, error: authErr } = await getGoogleAccessToken(cid);
                     if (authErr) { result.google.push({ account: info.name, error: `Auth: ${authErr}` }); continue; }
                     const campaigns = await listGoogleCampaignsFull(token, cid, info.mcc);
-                    const filtered  = activeOnly ? campaigns.filter(c => c.status === "ENABLED") : campaigns;
+                    const filtered  = activeOnly ? campaigns.filter(c => c.status === "ENABLED" && !c.ended) : campaigns;
                     if (filtered.length) {
                         result.google.push({
                             account: info.name,
                             spend_through: getDateInfo().today,
                             campaigns: filtered.map(c => ({
                                 name:         c.name,
-                                status:       c.status,
+                                status:       c.ended ? "ENDED" : c.status,
+                                ...(c.ended ? { end_date: c.end_date } : {}),
                                 type:         c.type,
                                 daily_budget: c.daily_budget || null,
                                 mtd_spend_incl_today: c.mtd_spend_incl_today,
@@ -12206,6 +12284,8 @@ async function dispatchToolCall(name, args = {}) {
         const confirm    = args.confirm === true;
         const headlines  = args.headlines  || null;
         const descs      = args.descriptions || null;
+        const hasPaths   = args.path1 !== undefined || args.path2 !== undefined;
+        const paths      = { path1: args.path1, path2: args.path2 };
 
         const { match: match, error: matchErr } = resolveAccount(GOOGLE_ACCOUNTS, search, { confirmed: args.confirm === true });
         if (!match) {
@@ -12217,12 +12297,14 @@ async function dispatchToolCall(name, args = {}) {
             else {
                 try {
                     const ads = await getAdGroupAds(token, cid, info.mcc, campSearch, agSearch, adResName);
+                    // Effective paths after the update (unset args keep the ad's current value)
+                    const effPath = (ad, k) => paths[k] !== undefined ? String(paths[k] ?? "").trim() : (ad[k] || "");
                     if (!ads.length) {
                         result = { error: `No responsive search ads found for campaign '${args.campaign_name}'${agSearch ? ` / ad group '${args.ad_group_name}'` : ""}` };
-                    } else if (!headlines && !descs) {
+                    } else if (!headlines && !descs && !hasPaths) {
                         // Preview mode — just show current copy
                         result = { account: info.name, message: "Current RSA copy — provide headlines and descriptions to update", ads };
-                    } else if (ads.length > 1 && !agSearch) {
+                    } else if (ads.length > 1 && !agSearch && !adResName) {
                         // Multiple ads found — require narrowing down
                         result = {
                             error: `Found ${ads.length} RSAs across multiple ad groups. Specify ad_group_name to target one.`,
@@ -12230,10 +12312,18 @@ async function dispatchToolCall(name, args = {}) {
                         };
                     } else {
                         const ad = ads[0];
-                        if (!headlines || headlines.length < 3) {
+                        const pathErr = hasPaths ? validateRsaPaths(effPath(ad, "path1"), effPath(ad, "path2")) : null;
+                        if (ads.length > 1) {
+                            result = {
+                                error: `Found ${ads.length} RSAs in this ad group. Pass ad_resource_name to target one.`,
+                                ads: ads.map(a => ({ resource_name: a.resource_name, campaign: a.campaign, ad_group: a.ad_group, status: a.status })),
+                            };
+                        } else if (headlines && headlines.length < 3) {
                             result = { error: "At least 3 headlines are required for a responsive search ad." };
-                        } else if (!descs || descs.length < 2) {
+                        } else if (descs && descs.length < 2) {
                             result = { error: "At least 2 descriptions are required for a responsive search ad." };
+                        } else if (pathErr) {
+                            result = { error: pathErr };
                         } else if (!confirm) {
                             result = {
                                 dry_run: true,
@@ -12244,19 +12334,22 @@ async function dispatchToolCall(name, args = {}) {
                                 resource_name: ad.resource_name,
                                 current_headlines:    ad.headlines,
                                 current_descriptions: ad.descriptions,
-                                new_headlines:    headlines,
-                                new_descriptions: descs,
+                                new_headlines:    headlines || "(unchanged)",
+                                new_descriptions: descs || "(unchanged)",
+                                current_paths:    { path1: ad.path1, path2: ad.path2 },
+                                new_paths:        hasPaths ? { path1: effPath(ad, "path1") || null, path2: effPath(ad, "path2") || null } : "(unchanged)",
                             };
                         } else {
-                            await updateRSA(token, cid, info.mcc, ad.resource_name, headlines, descs);
+                            await updateRSA(token, cid, info.mcc, ad.resource_name, headlines, descs, hasPaths ? paths : {});
                             result = {
                                 success: true,
                                 account:       info.name,
                                 campaign:      ad.campaign,
                                 ad_group:      ad.ad_group,
                                 resource_name: ad.resource_name,
-                                headlines_set: headlines.length,
-                                descriptions_set: descs.length,
+                                headlines_set: headlines ? headlines.length : "(unchanged)",
+                                descriptions_set: descs ? descs.length : "(unchanged)",
+                                ...(hasPaths ? { paths_set: { path1: effPath(ad, "path1") || null, path2: effPath(ad, "path2") || null } } : {}),
                             };
                         }
                     }
@@ -15813,6 +15906,7 @@ module.exports = {
     fetchMetaMTD, fetchGoogleDailyBudgets, inCampaignScope,
     resolveAccount, buildAccountContext, addDays,
     collectPolicyViolations, googleAdsError, createGoogleCampaignFull, addCampaignExtensions, normalizeCallAsset, addKeywordsToAdGroup,
+    validateRsaPaths, rsaPathFields, addRSAToAdGroup, updateRSA,
     buildCampaignBudgetLines,
     normalizeGeoTargetSpec, buildGeoCriterion, shapeGeoCriteria, geoTargetToSpec, planGeoTargetingChange,
     describeGeoSpec, parseProximityAddress, createPmaxCampaignFull, createVideoCampaignFull,
