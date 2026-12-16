@@ -340,14 +340,27 @@
     },
     "6631800329": {
       "name": "Summit Express",
-      "budget": 0,
+      "budget": 19000,
       "mcc": "7631184147",
       "health": {
         "conversion_type": "sale",
         "roas_target": 5,
         "roas_tolerance_pct": 20,
         "impression_share_floor": 60
-      }
+      },
+      "budget_schedule": [
+        {
+          "from": "2027-01-01",
+          "budget": 0
+        }
+      ],
+      "notes": [
+        {
+          "text": "Dec 2026 Google target $19,000 (set 12/15). Daily budgets left at $905/day; Private Airport Transportation ($250/day) launched 12/15 and is the swing factor. Reassess around 12/17 to land just under $19k. Jan budget not set yet (reverts to no cap 1/1).",
+          "added": "2026-12-15",
+          "expires": "2027-01-02"
+        }
+      ]
     },
     "7681141633": {
       "name": "PHQ",
