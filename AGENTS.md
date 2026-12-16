@@ -69,6 +69,8 @@ Triggers:
 
 When a trigger is hit, stop after a reviewable diff, do not deploy, and ask before pushing to a shared branch. If unsure, flag it.
 
+Claude Code enforces part of this: `.claude/hooks/review-gate.js` runs before `git push`, `railway up/deploy`, and PR merges, scans the diff against `origin/main`, and requires human approval when a trigger matches. Other agents must apply the rule themselves. Do not edit or bypass the hook without human approval.
+
 ## T3 workflow and collaboration
 
 - Start with `git status --short`; preserve existing user edits. Keep each development task focused on one outcome.
