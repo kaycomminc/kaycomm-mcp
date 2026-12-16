@@ -2,7 +2,12 @@
 // PreToolUse hook: before a push, deploy or PR merge, scan the branch diff vs
 // origin/main for AGENTS.md "Human review flags" triggers. If any hit, return
 // permissionDecision "ask" so a human must approve the command.
+// With --codex (Codex CLI, which does not support "ask" yet), it returns
+// "deny" instead, so the human must run the command themselves.
 'use strict';
+
+const CODEX = process.argv.includes('--codex');
+let cwd = process.cwd();
 
 const { execFileSync } = require('node:child_process');
 
@@ -19,7 +24,7 @@ const PATH_RULES = [
   [/^src\/accounts-github\.js$|^accounts\.json$/, 'Deployment/runtime config', 'account sync/persistence changed; could drop or corrupt live account config'],
   [/(^|\/)\.env|token|oauth|credential|secret/i, 'Auth/credentials', 'auth or credential handling changed; could leak secrets or break provider access'],
   [/budget|bid|pacing/i, 'Spend-affecting logic', 'budget, bidding or pacing code changed; errors could misspend client money'],
-  [/^\.claude\/|^AGENTS\.md$|^CLAUDE\.md$/, 'Review gate/agent rules', 'agent rules or this review hook changed; could weaken the safeguards themselves'],
+  [/^\.(claude|codex)\/|^AGENTS\.md$|^CLAUDE\.md$/, 'Review gate/agent rules', 'agent rules or this review hook changed; could weaken the safeguards themselves'],
 ];
 
 const CONTENT_RULES = [
@@ -28,14 +33,18 @@ const CONTENT_RULES = [
 ];
 
 function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 }
 
 function ask(reason) {
+  const decision = CODEX ? 'deny' : 'ask';
+  if (CODEX) {
+    reason += '\nBlocked by the review gate. Do not retry or work around it: show this flag to the user and let them run the command themselves after review.';
+  }
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
-      permissionDecision: 'ask',
+      permissionDecision: decision,
       permissionDecisionReason: reason,
     },
   }));
@@ -46,7 +55,12 @@ let input = '';
 process.stdin.on('data', (c) => { input += c; });
 process.stdin.on('end', () => {
   let cmd = '';
-  try { cmd = JSON.parse(input).tool_input?.command || ''; } catch { process.exit(0); }
+  try {
+    const data = JSON.parse(input);
+    cmd = data.tool_input?.command || '';
+    if (Array.isArray(cmd)) cmd = cmd.join(' ');
+    if (data.cwd) cwd = data.cwd;
+  } catch { process.exit(0); }
   if (!GATED.some((re) => re.test(cmd))) process.exit(0);
 
   let base, files, numstat, added;
