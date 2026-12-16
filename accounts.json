@@ -128,7 +128,7 @@
     },
     "4206275101": {
       "name": "La Loma",
-      "budget": 3225,
+      "budget": 3425,
       "mcc": "7631184147",
       "notes": [
         {
@@ -169,6 +169,11 @@
           "text": "2026-12-13 (Jason): Parker Expansion line buffer: V9 - Special Occasions Parker $8.50→$4.25/day (line $49.25→$45). Online Ordering Parker protected (top converter). DTC/Parker original and Downtown lines untouched per the 11/2 test note.",
           "added": "2026-12-13",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "2026-12-16 (Dani Gee, V9): Downtown Branded re-enabled, +$200/mo net on top of the $3,225 (account now $3,425). V9 - La Loma - Downtown Branded: $6.58/day, focus on 'La Loma Downtown' searches, greater Denver geo (Denver, Aurora, Castle Rock, Parker, Centennial, Greenwood Village, Highlands Ranch, Lone Tree + zips), landing page /la-loma-downtown. Tracked as its own campaign_budgets line (moved out of the DTC & Parker original-budget line). Supersedes the 10/5 'Downtown Branded paused' note.",
+          "added": "2026-12-16",
+          "expires": "2027-01-31"
         }
       ],
       "campaign_budgets": [
@@ -198,8 +203,7 @@
             "V9 - Catering Parker",
             "V9 - Private Events DTC",
             "V9 - Private Events Parker",
-            "V9 - Online Ordering DTC",
-            "V9 - La Loma - Downtown Branded"
+            "V9 - Online Ordering DTC"
           ],
           "budget": 1125
         },
@@ -212,6 +216,14 @@
           ],
           "budget": 1500,
           "start": "2026-11-03"
+        },
+        {
+          "label": "Downtown Branded",
+          "campaigns": [
+            "V9 - La Loma - Downtown Branded"
+          ],
+          "budget": 200,
+          "start": "2026-12-16"
         }
       ]
     },
