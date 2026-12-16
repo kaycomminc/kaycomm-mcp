@@ -50,7 +50,13 @@
 
 ## Human review flags
 
-Flag high-risk changes for human review before committing, pushing, or deploying them. Put a `⚠️ NEEDS HUMAN REVIEW` line at the top of the handoff (and the PR description, if one is opened) listing each trigger hit and why.
+Flag high-risk changes for human review before committing, pushing, or deploying them. Put a `⚠️ NEEDS HUMAN REVIEW` block at the top of the handoff (and the PR description, if one is opened). For each trigger hit, give:
+- **Trigger:** which rule below it hits.
+- **Change:** one line on what changed, with file links.
+- **Why it's risky:** one or two lines on what could go wrong (e.g. "could let a write run without `confirm`", "breaks clients using the old param name").
+- **Check:** what the reviewer should verify.
+
+Keep it brief, a few lines per trigger.
 
 Triggers:
 - Mutation safeguards: anything touching dry-run defaults, `confirm` handling, idempotency/write-store logic, ownership checks, or audit redaction.
