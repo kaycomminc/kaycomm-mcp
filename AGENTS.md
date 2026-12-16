@@ -48,6 +48,27 @@
 - Reuse the same idempotency key for the same operation. Reconcile timeouts and partial/unknown outcomes before retrying; a fresh key represents an intentionally new operation.
 - Preserve audit redaction. Never commit credentials, tokens, `.env` contents, audience data, or sensitive provider payloads.
 
+## Human review flags
+
+Flag high-risk changes for human review before committing, pushing, or deploying them. Put a `⚠️ NEEDS HUMAN REVIEW` block at the top of the handoff (and the PR description, if one is opened). For each trigger hit, give:
+- **Trigger:** which rule below it hits.
+- **Change:** one line on what changed, with file links.
+- **Why it's risky:** one or two lines on what could go wrong (e.g. "could let a write run without `confirm`", "breaks clients using the old param name").
+- **Check:** what the reviewer should verify.
+
+Keep it brief, a few lines per trigger.
+
+Triggers:
+- Mutation safeguards: anything touching dry-run defaults, `confirm` handling, idempotency/write-store logic, ownership checks, or audit redaction.
+- Auth, credentials, tokens, OAuth scopes, or provider API versions.
+- Spend-affecting logic: budgets, bids, pacing math, campaign enable/pause paths.
+- Deployment or runtime config: `railway.json`, `server.js` startup, env vars, `accounts.json` sync/persistence.
+- Breaking tool changes: renamed/removed tools or parameters, changed defaults, changed output shape.
+- Data deletion, migrations, or irreversible operations.
+- Large diffs (roughly >300 lines or >10 files), new dependencies, or changes with failing/skipped/missing tests.
+
+When a trigger is hit, stop after a reviewable diff, do not deploy, and ask before pushing to a shared branch. If unsure, flag it.
+
 ## T3 workflow and collaboration
 
 - Start with `git status --short`; preserve existing user edits. Keep each development task focused on one outcome.
