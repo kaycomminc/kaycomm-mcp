@@ -478,7 +478,7 @@
         "overspend_threshold": 100
       },
       "name": "PCL Construction",
-      "budget": 15010.8,
+      "budget": 16810,
       "mcc": "7631184147",
       "flight_start": "2026-11-17",
       "flight_end": "2026-12-31",
@@ -507,6 +507,11 @@
           "text": "2026-12-13 (Jason): V9 daily budgets trimmed $347.75→$309/day: Commercial GC $210→$190, Conquest $48.50→$43, Industry $32.50→$28, Generic $32.50→$28, Design-Build $24.25→$20. Reason: last 7 days averaged ~$374/day (overdelivering ~8%), which projected $141–619 CAD over the hard cap, past the ~$100 trim threshold. At ~8% overdelivery, $309 lands ~$135 under the cap. Supersedes the 11/29 $347.75 instruction.",
           "added": "2026-12-13",
           "expires": "2026-12-31"
+        },
+        {
+          "text": "12/16: Google cap raised $15,010.80 → $16,810 CAD (Liza approved moving $1,262 USD of unallocated Meta budget to Google). Daily budgets $410/day (CGC $261, Conquest $63, Industry $33, Generic $28, Design-Build $25), set for ~8% overdelivery. Hard cap, never exceed.",
+          "added": "2026-12-16",
+          "expires": "2027-01-05"
         }
       ],
       "campaign_prefix": "V9 - "
@@ -638,6 +643,11 @@
           "text": "Meta launches at 15% of total media (half the $6,371 CAD allocation) = $3,186 CAD lifetime through 12/31 (Prospecting $2,549 / Retargeting $637). Early Dec: keep 15% or shift more to Google. Hard cap.",
           "added": "2026-11-24",
           "expires": "2026-12-07"
+        },
+        {
+          "text": "12/16: Meta ad account bills in USD; budget 3186 is USD. Meta total $4,448 USD; remaining $1,262 USD moved to Google. Traffic campaign paused 12/16, leftover moved to Leads Prospecting (lifetime $2,039.50).",
+          "added": "2026-12-16",
+          "expires": "2027-01-05"
         }
       ],
       "campaign_prefix": "V9 - "
