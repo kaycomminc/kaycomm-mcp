@@ -59,3 +59,4 @@ function assertReserved(reservation) {
   if (!reservation.acquired) throw fault('DUPLICATE_WRITE_BLOCKED', `This operation is already ${reservation.state}. Reconcile its outcome before retrying; use a new idempotency_key only for a deliberately new operation.`);
 }
 module.exports = { FileWriteStore, PostgresWriteStore, assertReserved };
+// review gate live test: confirm handling note (no behavior change)
